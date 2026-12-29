@@ -94,8 +94,10 @@ See `proposal.md` — Why, and the spec for behaviour. What exists today:
 - [A remote machine's CLI cannot open the person's browser] → the CLI prints the URL; the page shows what the remote
   answered (the JSON's `url` when the CLI gives one) so the person can open it. Not solved here.
 - [Upstream change needed] → the proposal depends on a small addition to `@earendil-works/pi-roam`'s transcript plugin
-  (`ComposerCommands` + the composer's check). Until it lands, the plugin could offer a composer `controls` button
-  (beside Send) running the same remote — kept as the fallback in `tasks.md` but not the plan.
+  (`ComposerCommands` + the composer's check, ~55 lines; see the proposal's "Clarification"). The plugin half (the
+  `AnnotateRun` remote, the CLI run, the result mapping, the path completion) is the same either way: if the registry
+  cannot land first, the fallback is a composer `controls` button (beside Send) that runs the same remote — a
+  `composerPart` slot that exists today — and the two switches to `/` commands when the registry is in.
 - [Parsing Plannotator's JSON] → the CLI's `--json` output is its own contract; the mapping lives in one module
   (`cli-result.ts`) with unit tests over sample outputs.
 
