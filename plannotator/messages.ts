@@ -16,7 +16,6 @@ export const messages = plannotatorPlugin.messages({
 		runReview: "Review current changes",
 		runAnnotateFile: "Annotate a file…",
 		runAnnotateFolder: "Annotate a folder…",
-		runRunning: "Plannotator is open in your browser…",
 		runPlaced: "Plannotator: sent to the chat",
 		runCancelled: "Plannotator: cancelled",
 		runNotInstalled: "Plannotator is not installed on this machine",

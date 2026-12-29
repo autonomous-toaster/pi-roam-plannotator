@@ -104,3 +104,21 @@ closes Plannotator without submitting, nothing SHALL be placed in the conversati
 
 - **WHEN** the person closes the Plannotator window without submitting
 - **THEN** nothing is placed in the conversation and the page says the review was cancelled
+
+### Requirement: The button does not block; several runs go on at once
+
+Pressing the button SHALL NOT disable it or hold the person while the Plannotator UI is open: another run (a second,
+a third) SHALL be started while earlier ones are still open, and each SHALL go on independently — its UI opening, its
+result coming into the chat when submitted. No waiting line SHALL stand between the press and the next one.
+
+#### Scenario: A second run while the first is open
+
+- **WHEN** the person presses "Review current changes" and, while the Plannotator review UI is still open in the
+  browser, presses the button again and picks "Annotate a file…"
+- **THEN** both runs are under way, each browser UI is open and usable, and each result arrives in the chat when it is
+  submitted
+
+#### Scenario: The button stays available
+
+- **WHEN** a run is in flight
+- **THEN** the button is still there and pressable (no disabled state, no blocking line)

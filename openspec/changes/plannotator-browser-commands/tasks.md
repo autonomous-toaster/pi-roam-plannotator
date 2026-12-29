@@ -32,3 +32,12 @@
   "Annotate a file…" and "Annotate a folder…" pick and land the result.
 - [x] 3.3 Update `plannotator/README.md` (the composer button, its three items, the setting, the CLI on the session's
   machine).
+
+## 4. Non-blocking, several runs at once
+
+- [x] 4.1 The button is never disabled by a run in flight; each press runs `useAction(...).overlap` independently
+  and several may be in flight at once (a count of runs, not one state); the "Plannotator is open in your browser…" line
+  is removed; the outcome (placed / cancelled / not installed / no path / nothing to send / failed) is said after the
+  run, never blocking the next press.
+- [x] 4.2 Verify in the running Pi: two runs started back to back (review, then annotate a file) are both open and
+  each result lands in the chat.

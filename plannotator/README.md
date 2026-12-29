@@ -63,9 +63,10 @@ the screenshots live in `docs/`.
   (`plannotator review --json` / `plannotator annotate <path> --json`) on the conversation's machine, in its folder,
   from the plugin's server: the CLI opens the Plannotator UI in the browser there (a file or a folder of documents for
   annotate), and what the person submits comes back to the chat as their message — the CLI's feedback as the plugin's
-  `toaster.plannotator.comments` entry. No agent turn is spent; the run goes on if the page is left, and a person who
-  may not send to the session's agent is refused. The button's setting (`browserButton`, on by default) hides it;
-  it needs the `plannotator` CLI on the session's machine (the page says so when it is missing).
+  `toaster.plannotator.comments` entry. No agent turn is spent; the button does not block — several runs can be open
+  in the browser at once, each result landing in the chat when it is submitted — the run goes on if the page is left,
+  and a person who may not send to the session's agent is refused. The button's setting (`browserButton`, on by
+  default) hides it; it needs the `plannotator` CLI on the session's machine (the page says so when it is missing).
 - The built-in answer foot (Copy, Quote, time) is untouched.
 
 ## From Plannotator
