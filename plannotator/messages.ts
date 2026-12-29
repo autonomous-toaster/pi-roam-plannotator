@@ -29,7 +29,7 @@ export const messages = plannotatorPlugin.messages({
 		quickReset: "Plannotator's defaults",
 		quickResponsesTitle: "Quick responses",
 		themeTitle: "Remark cards theme",
-		themeGroup: "Annotate",
+		themeGroup: "Plannotator",
 		themeHint: "Plannotator's look for the remark cards (their theme; light or dark follows your theme).",
 		moreSend: "More ways to send",
 		sideEmpty: "No remarks yet. Select text in the chat to comment on it.",
