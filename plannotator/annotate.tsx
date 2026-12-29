@@ -13,6 +13,7 @@
 // (`answerKey(message)`) for an answer, else `kind:hash` of the row's drawn text.
 
 import { Button, IconButton, Text, TextArea, Tooltip } from "@earendil-works/elanor-react";
+import { digest } from "./highlight.ts";
 import "@plannotator/ui/styles.scoped.css";
 import { AnnotationCard } from "@plannotator/ui/components/AnnotationCard";
 import { AnnotationType, type Annotation } from "@plannotator/ui/types";
@@ -37,7 +38,7 @@ import { colourOf, type QuickResponse, QuickResponses, QuickResponsesShown, Rema
 import { type DraftComment, type DraftRecord, draftsOf, type DraftComments, quoteOf } from "./drafts.ts";
 import { messages } from "./messages.ts";
 import remarkStyles from "./remark.module.css";
-import { contextsOf, targetKindOfKey } from "./targets.ts";
+import { contextsOf, pageTitle, targetKindOfKey } from "./targets.ts";
 
 /** A selection read from the page: what was selected, in the reader's words, trimmed and cut to `QUOTE_MAX`, and where
  *  it is on the page. */
@@ -102,15 +103,7 @@ function normalized(text: string): string {
 	return text.replace(/\s+/g, " ").trim();
 }
 
-/** FNV-1a, 32 bits, as 8 hex digits: a short stable digest of a row's text for its key. */
-export function digest(text: string): string {
-	let hash = 0x811c9dc5;
-	for (let at = 0; at < text.length; at++) {
-		hash ^= text.charCodeAt(at);
-		hash = Math.imul(hash, 0x01000193) >>> 0;
-	}
-	return hash.toString(16).padStart(8, "0");
-}
+export { digest } from "./highlight.ts";
 
 /** `text` cut to `QUOTE_MAX` code units, never between a surrogate pair's halves. */
 export function cutQuote(text: string): string {
@@ -1044,6 +1037,14 @@ function GroupTitle({ groupKey, t }: { readonly groupKey: string; readonly t: (k
 	}
 	if (kind === "change") {
 		const title = changeTitle(groupKey);
+		return (
+			<span className={remarkStyles.groupTitle} title={title.detail}>
+				{title.title}
+			</span>
+		);
+	}
+	if (kind === "page") {
+		const title = pageTitle(groupKey);
 		return (
 			<span className={remarkStyles.groupTitle} title={title.detail}>
 				{title.title}

@@ -169,3 +169,138 @@ test("cliResult reads the CLI's annotate and review JSON", async () => {
 	// a shape not recognised is kept as raw text.
 	assert.deepEqual(cliResult("annotate", "not json"), { kind: "message", text: "not json" });
 });
+
+/** A fake element for the page-block rules: tag, attributes, children; text is the concatenation of `own` and the
+ *  children's text (as `textContent` reads it). */
+type Fake = {
+	tagName: string;
+	parentElement: Fake | null;
+	children: Fake[];
+	textContent: string | null;
+	getAttribute(name: string): string | null;
+};
+function el(tag: string, attrs: Record<string, string> = {}, ...children: (Fake | string)[]): Fake {
+	const node: Fake = {
+		tagName: tag.toUpperCase(),
+		parentElement: null,
+		children: [],
+		textContent: null,
+		getAttribute(name: string) {
+			return Object.hasOwn(attrs, name) ? attrs[name]! : null;
+		},
+	};
+	let text = "";
+	for (const child of children) {
+		if (typeof child === "string") text += child;
+		else {
+			child.parentElement = node;
+			node.children.push(child);
+			text += child.textContent ?? "";
+		}
+	}
+	node.textContent = text;
+	return node;
+}
+
+test("a page place key is page:<route>:<block>, parsed back, and its route is the page's address", async () => {
+	const { pageKey, parsePageKey, pageRouteId } = await import("../targets.ts");
+	const route = pageRouteId({
+		kind: "target",
+		path: ["ws", "proj"],
+		face: { kind: "view", view: "toaster.openspec" },
+		piece: ["annotate-everything", "proposal"],
+	});
+	assert.equal(route, "target|ws/proj|view:toaster.openspec|annotate-everything/proposal");
+	const key = pageKey(route, "loc:P0>DIV1~abcd1234");
+	assert.deepEqual(parsePageKey(key), { route, block: "loc:P0>DIV1~abcd1234" });
+	assert.equal(parsePageKey("file:/tmp/a.md"), undefined);
+	// A session's page: an app's face.
+	assert.equal(
+		pageRouteId({ kind: "target", path: ["ws", "s1"], face: { kind: "app", app: "pi.coding.app" }, piece: [] }),
+		"target|ws/s1|app:pi.coding.app|",
+	);
+	assert.deepEqual(contextOf(key), { id: key, kind: "page" });
+	assert.equal(targetKindOfKey(key), "page");
+});
+
+test("a page context's title reads its anchor when named, else the page's view and piece", async () => {
+	const { pageKey, pageTitle } = await import("../targets.ts");
+	const route = "target|ws/proj|view:toaster.openspec|annotate-everything/proposal";
+	assert.deepEqual(pageTitle(pageKey(route, "anchor:openspec:proposal")), {
+		title: "openspec:proposal",
+		detail: "openspec · annotate-everything · proposal (proj)",
+	});
+	assert.deepEqual(pageTitle(pageKey(route, "loc:P0~abcd1234")), {
+		title: "openspec · annotate-everything · proposal",
+		detail: "openspec · annotate-everything · proposal (proj)",
+	});
+	// A view's id reads without its maker's prefix, and a doubled segment once (toaster.openspec.openspec → openspec).
+	assert.equal(pageTitle(pageKey(route, "loc:P0~abcd1234")).detail.startsWith("openspec ·"), true);
+});
+
+test("a page block is the nearest block-level ancestor inside main, an anchor names it, and exclusions hold", async () => {
+	const { blockOf, locatorOf, elementAt } = await import("../page-block.ts");
+	const { pageBlockId, pageBlockDigest } = await import("../targets.ts");
+	const { normalize } = await import("../highlight.ts");
+	// main > article > p(anchor) > span("the words")
+	const span = el("span", {}, "the words");
+	const p = el("p", { "data-plannotator-anchor": "openspec:x:proposal" }, span);
+	const article = el("article", {}, p, el("p", {}, "second"));
+	const main = el("main", {}, article);
+	// A selection in the span: the nearest block-level ancestor is the anchor's block (p).
+	const found = blockOf(span as never);
+	assert.equal(found?.block, p);
+	assert.equal(found?.main, main);
+	// The plain paragraph second: no anchor, the block-level ancestor itself.
+	const second = blockOf(article.children[1] as never);
+	assert.equal(second?.block, article.children[1]);
+	// The locator of the second paragraph in main: ARTICLE0>P1.
+	assert.equal(locatorOf(article.children[1] as never, main as never), "ARTICLE0>P1");
+	assert.equal(elementAt(main as never, "ARTICLE0>P1"), article.children[1]);
+	// The id of the anchored block is the anchor; a plain block's is loc:<path>~<digest>.
+	assert.equal(pageBlockId(p as never, "the words", "ARTICLE0>P0"), "anchor:openspec:x:proposal");
+	assert.equal(
+		pageBlockId(article.children[1] as never, "second", "ARTICLE0>P1"),
+		`loc:ARTICLE0>P1~${pageBlockDigest(normalize("  second "))}`,
+	);
+	// Exclusions: a selection in a field, a button, a menu, the transcript, a diff or a markdown document yields.
+	assert.equal(blockOf(el("span", {}, "x") as never), null, "outside main");
+	const button = el("button", {}, "Press");
+	const withButton = el("main", {}, el("p", {}, button));
+	button.parentElement = withButton.children[0]!;
+	assert.equal(blockOf(button as never), null);
+	const composer = el("main", {}, el("div", { "data-composer": "" }, el("p", {}, "draft")));
+	const inComposer = composer.children[0]!.children[0]!;
+	assert.equal(blockOf(inComposer as never), null);
+	const transcript = el("main", {}, el("div", { "data-transcript": "" }, el("p", {}, "answer")));
+	assert.equal(blockOf(transcript.children[0]!.children[0] as never), null);
+	const doc = el("main", {}, el("div", { "data-markdown-documents-view": "" }, el("p", {}, "doc")));
+	assert.equal(blockOf(doc.children[0]!.children[0] as never), null);
+});
+
+test("blockFor chases the words: stored locator, a block with the same text, then any block holding the words", async () => {
+	const { blockFor, locatorOf } = await import("../page-block.ts");
+	const { pageBlockDigest } = await import("../targets.ts");
+	const { normalize } = await import("../highlight.ts");
+	const words = (block: { textContent: string | null }, quote: string) => (block.textContent ?? "").includes(quote);
+	// A view with two paragraphs; the annotated one is the second.
+	const p1 = el("p", {}, "first paragraph");
+	const p2 = el("p", {}, "the release notes read well");
+	const main = el("main", {}, p1, p2);
+	const digest = pageBlockDigest(normalize("the release notes read well"));
+	const id = `loc:${locatorOf(p2 as never, main as never)}~${digest}`;
+	const quotes = [{ quote: "release notes", at: 4 }];
+	assert.equal(blockFor(main as never, id, quotes, words), p2);
+	// The block moved: a paragraph was inserted above it, so the stored locator now resolves to another block.
+	const moved = el("main", {}, el("p", {}, "inserted"), p1, p2);
+	assert.equal(blockFor(moved as never, id, quotes, words), p2);
+	// The block was edited around the words: its text no longer has the digest; the words are still found.
+	const edited = el("main", {}, p1, el("p", {}, "a new sentence; the release notes read well"));
+	assert.equal(blockFor(edited as never, id, quotes, words), edited.children[1]);
+	// The words are gone: none holds them.
+	const gone = el("main", {}, p1, el("p", {}, "something else entirely"));
+	assert.equal(blockFor(gone as never, id, quotes, words), null);
+	// An anchored block is found by its anchor, not its locator.
+	const anchored = el("main", {}, el("p", { "data-plannotator-anchor": "openspec:x:proposal" }, "the words"));
+	assert.equal(blockFor(anchored as never, "anchor:openspec:x:proposal", quotes, words), anchored.children[0]);
+});

@@ -20,11 +20,11 @@ import { defineFacet, sessionOf, Translations } from "@earendil-works/pi-roam/v1
 import {
 	Components,
 	componentOf,
+	pageHold,
 	useAction,
 	useComponent,
 	useHeld,
 	useMessages,
-	usePageSlot,
 } from "@earendil-works/pi-roam/v1/web";
 import { useRoute } from "@earendil-works/pi-roam/v1/web/kit";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
@@ -88,8 +88,18 @@ import {
 	useRevealRequest,
 } from "./reveal.ts";
 import { PlannotateFile } from "./viewer.tsx";
-import { marksOf, parseChangeKey, parseFileKey, targetKindOfKey } from "./targets.ts";
+import { marksOf, pageRouteId, pageTitle, parseChangeKey, parseFileKey, parsePageKey, targetKindOfKey } from "./targets.ts";
 import { changeMarks, changeRange, diffForPath, keyOfSelection, readDiffSelection } from "./diff.ts";
+import {
+	NO_LOST,
+	newRequestId,
+	reportLost,
+	subscribeLost,
+	useDrafts,
+	withLost,
+	withoutId,
+} from "./drafts-hook.ts";
+import { PageLayer } from "./page-layer.tsx";
 
 /** The quick responses' settings section name (in the person's settings, `?modal=pi.chrome.me/<name>`). */
 const QUICK_SECTION = "annotate-quick-responses";
@@ -101,6 +111,8 @@ const NO_READ = [] as const;
  *  viewer, the plugin's texts. */
 export default defineFacet((_host, self) => {
 	self.contribute(Components, [componentOf(AnswerFoot, AnnotatedFoot, { replaces: true })]);
+	// The page-wide annotation layer: any page content no specific surface handles (see page-layer.tsx).
+	pageHold(self, PageLayer);
 	entryRenderer(self, AnswerComments, AnswerCommentsBody);
 	self.contribute(SessionParts, [
 		sidePart({
@@ -110,7 +122,7 @@ export default defineFacet((_host, self) => {
 			component: AnnotationsView,
 			opens: "menu",
 		}),
-		{ slot: "header", part: plannotatorWeb.id("annotations"), component: AnnotationsButton },
+		{ slot: "header", part: plannotatorWeb.id("annotations-button"), component: AnnotationsButton },
 	]);
 	self.contribute(Translations, messages.translations);
 	// The file viewer: a Markdown file shown the plugin's way, annotatable like a transcript row.
@@ -598,14 +610,10 @@ function entryOf(element: Element | null): string | undefined {
 	return anchor.startsWith("entry:") ? anchor.slice("entry:".length) : undefined;
 }
 
-/** A fresh request id for a changed set of comments (its send is a send of its own; see `drafts.ts`). */
-function newRequestId(): string {
-	return crypto.randomUUID();
-}
-
 /** The Annotations side panel (`AnnotationsPane`): every target's annotations not sent yet, one group per target, each
  *  editable, deletable and revealable, with one global send (and optional final note) at the foot. */
 function AnnotationsView({ session }: SidePartProps<undefined>) {
+	const route = useRoute();
 	const [record, setRecord] = useDrafts();
 	const sender = useSend(session);
 	const [error, setError] = useState<string | undefined>();
@@ -686,9 +694,14 @@ function AnnotationsView({ session }: SidePartProps<undefined>) {
 				else setLost((now) => withLost(now, key, id));
 			} else if (kind === "change") {
 				if (side !== undefined) side.open(ChangesPaneToken, undefined);
+			} else if (kind === "page") {
+				// A page place: the page layer answers when this is the page it is on; on another page the panel says the
+				// place is not on this one.
+				const parsed = parsePageKey(key);
+				if (parsed === undefined || parsed.route !== pageRouteId(route as never)) setLost((now) => withLost(now, key, id));
 			}
 		},
-		[machine, side, record, session, EntryLink, conversation],
+		[machine, side, record, session, EntryLink, conversation, route],
 	);
 	// When a file's or a change's place is open but its words are not found, the card says so (the surface that shows it
 	// marks the annotation lost through `reportLost`, which the reveal's surface calls).
@@ -733,44 +746,6 @@ function AnnotationsView({ session }: SidePartProps<undefined>) {
 	);
 }
 
-/** No lost annotations (one map). */
-const NO_LOST: ReadonlyMap<string, ReadonlySet<string>> = new Map();
-
-/** `lost` with `id` added to `key`'s set. */
-function withLost(now: ReadonlyMap<string, ReadonlySet<string>>, key: string, id: string): ReadonlyMap<string, ReadonlySet<string>> {
-	const next = new Map(now);
-	next.set(key, new Set([...(now.get(key) ?? []), id]));
-	return next;
-}
-
-/** `lost` with `id` gone from every target's set. */
-function withoutId(now: ReadonlyMap<string, ReadonlySet<string>>, id: string): ReadonlyMap<string, ReadonlySet<string>> {
-	let changed = false;
-	const next = new Map<string, ReadonlySet<string>>();
-	for (const [key, ids] of now) {
-		if (!ids.has(id)) {
-			next.set(key, ids);
-			continue;
-		}
-		changed = true;
-		const kept = new Set([...ids].filter((each) => each !== id));
-		if (kept.size > 0) next.set(key, kept);
-	}
-	return changed ? next : now;
-}
-
-/** The lost-listener: a surface that cannot find a revealed annotation's words says so (the panel shows it). */
-type LostListener = (key: string, id: string) => void;
-const lostListeners = new Set<LostListener>();
-function subscribeLost(listener: LostListener): () => void {
-	lostListeners.add(listener);
-	return () => lostListeners.delete(listener);
-}
-/** Tells the panel that target `key`'s annotation `id` could not be shown where it was asked. */
-export function reportLost(key: string, id: string): void {
-	for (const listener of lostListeners) listener(key, id);
-}
-
 /** The session header's Annotations button: opens (or focuses) the Annotations side panel, with the count of
  *  annotations not sent yet. */
 function AnnotationsButton(_props: { readonly session: string; readonly conversation: string }) {
@@ -793,12 +768,6 @@ function AnnotationsButton(_props: { readonly session: string; readonly conversa
 	);
 }
 
-/** The drafts store (`CommentDrafts`: one stored page slot, a record by key) and its setter. */
-function useDrafts(): readonly [DraftRecord, (next: (now: DraftRecord) => DraftRecord) => void] {
-	const [value, set] = usePageSlot(CommentDrafts, "");
-	return [value, set] as const;
-}
-
 /** One target's send row from its drafts: a transcript row (its kind and key), a file (its path), a change (its path,
  *  side and lines). Each annotation carries its quote, its text and, when a quick label wrote it, the label's word. */
 function rowOf(key: string, drafts: DraftComments, answerAt: string): SendArgs["rows"][number] {
@@ -813,6 +782,10 @@ function rowOf(key: string, drafts: DraftComments, answerAt: string): SendArgs["
 		// The path lives in the target (`file.path`); `answerAt` is capped at 120 characters for a row's name, too short
 		// for a full path, and the file's message reads the target's path, not this.
 		return { targetKind: "file", answerKey: key, answerAt: "", file: { path }, comments };
+	}
+	if (kind === "page") {
+		// A page place: its heading names it to the agent (the block's anchor, else the page's view and piece).
+		return { targetKind: "page", answerKey: key, answerAt: pageTitle(key).title.slice(0, 120), comments };
 	}
 	if (kind === "change") {
 		const parsed = parseChangeKey(key);

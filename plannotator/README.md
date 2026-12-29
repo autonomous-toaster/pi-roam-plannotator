@@ -43,10 +43,20 @@ the screenshots live in `docs/`.
 - **Annotate a change**: selecting lines of a changed file's diff (the Changes pane, a file's "Show changes") opens
   the same toolbar and card; annotations are keyed `change:<path>:<side>:<from>-<to>`, highlighted on the diff's
   lines, and outdated (listed, not painted) when the lines no longer match.
+- **Annotate any page's content**: a page-wide layer (a `pageHold`) gives the same toolbar to a selection in any
+  content block of the page's main area that no specific surface handles — a view of another plugin (the OpenSpec
+  view's rendered proposal, design, specs), a widget, a document's text — and never in a field, a control, a menu, a
+  popup, a sheet, the plugin's own chrome or a surface with its own layer (transcript rows, the Plannotate viewer, a
+  diff, a markdown document's view with its own comments). An annotation there is a *page place*: `page:<route>:<block>`
+  — the page's address (workspace, view or app, its piece) and the text block (its `data-plannotator-anchor` when its
+  owner named one, else the block's locator in the page plus its text digest). No plugin changes to be annotatable; the
+  attribute is the opt-in name a plugin can give its blocks. A page context is listed in the Annotations panel and
+  sent like the others; finding its block again follows the words (the stored block, a block with the same text, any
+  block holding them), so an edit around the words keeps the highlight.
 - **Send**: a row's **Send Feedback** under an answer sends that row's annotations; the Annotations panel has one
   **Send Feedback per context** — the **conversation** (every transcript row's annotations together), a **file**, a
-  **change** — that sends only that context's annotations and clears only them, and one global **Send Feedback** at
-  its foot that sends **all** annotations in one message. Every split pill's caret offers **Send with a note…** (a
+  **change**, a **page** (a page place) — that sends only that context's annotations and clears only them, and one
+  global **Send Feedback** at its foot that sends **all** annotations in one message. Every split pill's caret offers **Send with a note…** (a
   final note, sent last, full-width field) and **Done, discard N notes…** (confirm). Buttons are Plannotator's
   `Button`; the items and words come from Plannotator's `buildDecisionSpec` (annotate arm).
 - **The message to the agent** is Plannotator's annotate-last shape, wrapped by `annotateMessageFeedback`:
@@ -82,7 +92,7 @@ pill from the spec with Plannotator's `Button`), `@plannotator/ui/configure` (dy
 ## Files
 
 - `plugin.json`, `plugin.ts`, `web-plugin.ts` — the manifest (`toaster.plannotator`, requires `pi.transcript`,
-  `pi.sessions`, `pi.markdown-documents`, `pi.files`) and the name makers.
+  `pi.sessions`, `pi.markdown-documents`, `pi.files`, `pi.environments`) and the name makers.
 - `contract.ts` — `AnswerComment`, `SendRow`, `SendArgs`, `AnswerCommentsData`, the `AnswerComments` entry
   (`toaster.plannotator.comments`), the `AnnotateSend` remote (`toaster.plannotator.send`), and the `AnnotateRun`
   remote (`toaster.plannotator.run`: the composer button's vanilla CLI runs).
@@ -102,15 +112,22 @@ pill from the spec with Plannotator's `Button`), `@plannotator/ui/configure` (dy
 - `highlight.ts` — CSS Custom Highlights (`useRemarkHighlights`), the pure quote finder (`normalize`, `findQuote`,
   `rangeOfText`, `findRange`).
 - `reveal.ts` — the reveal request store (`requestReveal`, `useRevealRequest`, `markRevealed`, `scrollRangeIntoView`).
-- `targets.ts` — target keys (`fileKey`, `changeKey`, `parseFileKey`, `parseChangeKey`), `marksOf`.
+- `targets.ts` — target keys (`fileKey`, `changeKey`, `pageKey`, `parseFileKey`, `parseChangeKey`,
+  `parsePageKey`), the page's address (`pageRouteId`), a page context's title (`pageTitle`), `marksOf`.
+- `page-block.ts` — what a selection in page content is a block of (the block rules, the exclusions, the locator and
+  the layered lookup that chases the words).
+- `page-layer.tsx` — the page-wide annotation layer (`PageLayer`, a `pageHold`): selection → page place, toolbar,
+  card, marks (`useRemarkHighlights`), reveal.
+- `drafts-hook.ts` — `useDrafts` and the lost-annotation store that the layers and the panel share.
 - `diff.ts` — the diff reader (`readDiffSelection`, `diffLines`, `changeRange`, `changeMarks`).
 - `viewer.tsx` — the **Plannotate** file viewer (`PlannotateFile`, `fileViewer`).
 - `remark.module.css` — the `::highlight` rules, the remark colour accent, the panel's groups.
 - `drafts.ts` — `CommentDrafts`: one stored page slot (`toaster.plannotator.drafts`, record by target key:
-  `a:<time>` an answer, `<kind>:<row key>` another row, `file:<path>`, `change:<path>:<side>:<from>-<to>`;
+  `a:<time>` an answer, `<kind>:<row key>` another row, `file:<path>`, `change:<path>:<side>:<from>-<to>`, `page:<route>:<block>`;
   `evict: "last"`), and `remarkOf` (a remark's id, label, colour and anchor).
 - `web.tsx`, `contract.web.ts` — the page facet: `AnswerFoot` replacement (`AnnotatedFoot`, `AnswerPanel`, the one
-  `Layer` drawing the toolbar/card and the highlights), `AnnotationsPane` + header `AnnotationsButton`, the entry
+  `Layer` drawing the toolbar/card and the highlights), the `pageHold` of `PageLayer`, `AnnotationsPane` + header
+  `AnnotationsButton`, the entry
   renderer `AnswerCommentsBody`, the `AnnotateSend` calls, the `fileViewer` contribution, the settings contributions.
 - `messages.ts` — the plugin's texts.
 

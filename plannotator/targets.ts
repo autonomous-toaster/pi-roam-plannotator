@@ -1,20 +1,22 @@
 // What an annotation is on, and how a target's key reads: a transcript row (an answer's own key, else `kind:hash` of
 // its drawn text), a file (`file:<path>` — the full path as the File pane knows it), a change's lines
-// (`change:<path>:<side>:<from>-<to>`). The key is the drafts record's key and the reveal's target. `marksOf` finds a
-// drafts set's words again in one container element (a transcript row, the file viewer's text, a diff's rows), so the
-// layer can paint them and the panel can reveal them.
+// (`change:<path>:<side>:<from>-<to>`), or a page place (`page:<route>:<block>` — text in any page's content: the page's
+// route and the text block, see `pageKey`). The key is the drafts record's key and the reveal's target. `marksOf` finds
+// a drafts set's words again in one container element (a transcript row, the file viewer's text, a diff's rows, a
+// page block), so the layer can paint them and the panel can reveal them.
 
-import { findRange, normalize, type RemarkMark } from "./highlight.ts";
+import { digest, findRange, normalize, type RemarkMark } from "./highlight.ts";
 import type { DraftComment } from "./drafts.ts";
 import { quoteOf } from "./drafts.ts";
 
-/** What a drafts key names: a transcript row, a file, or a change's lines. */
-export type TargetKind = "row" | "file" | "change";
+/** What a drafts key names: a transcript row, a file, a change's lines, or a page place. */
+export type TargetKind = "row" | "file" | "change" | "page";
 
 /** What a drafts key names (see `targetKindOfKey`). */
 export function targetKindOfKey(key: string): TargetKind {
 	if (key.startsWith("file:")) return "file";
 	if (key.startsWith("change:")) return "change";
+	if (key.startsWith("page:")) return "page";
 	return "row";
 }
 
@@ -54,8 +56,9 @@ export function parseFileKey(key: string): string | undefined {
 	return key.startsWith("file:") ? key.slice("file:".length) : undefined;
 }
 
-/** What a context is: where the annotations were made — the conversation (every transcript row), a file, a change. */
-export type ContextKind = "conversation" | "file" | "change";
+/** What a context is: where the annotations were made — the conversation (every transcript row), a file, a change, a
+ *  page place (text in any page's content). */
+export type ContextKind = "conversation" | "file" | "change" | "page";
 
 /** A context: its id (which context), its kind and the drafts keys it holds (the record's keys, in the record's order). */
 export type Context = {
@@ -65,11 +68,13 @@ export type Context = {
 };
 
 /** The context a drafts key belongs to: every transcript row key (`targetKindOfKey` "row") is the one conversation
- *  context; a file key is that file's context (`file:<path>`), a change key that change's (`change:…`). */
+ *  context; a file key is that file's context (`file:<path>`), a change key that change's (`change:…`), a page key that
+ *  page place (`page:…`, one context per place like a file or a change). */
 export function contextOf(key: string): { readonly id: string; readonly kind: ContextKind } {
 	const kind = targetKindOfKey(key);
 	if (kind === "file") return { id: key, kind: "file" };
 	if (kind === "change") return { id: key, kind: "change" };
+	if (kind === "page") return { id: key, kind: "page" };
 	return { id: "conversation", kind: "conversation" };
 }
 
@@ -117,4 +122,90 @@ export function marksKey(element: HTMLElement | null, comments: readonly DraftCo
 	return `${text.length}:${comments
 		.map((comment) => `${comment.id}:${comment.color ?? ""}:${comment.anchor?.at ?? ""}:${quoteOf(comment).length}`)
 		.join("|")}`;
+}
+
+/**
+ * A page place's key: `page:<route>:<block>`. `route` is the page's address (see `pageRouteId`) and `block` the text
+ * block (its anchor when its owner named one, else the derived locator and its text digest, see `pageBlockId`);
+ * both are URI-encoded so the colons that separate them are unambiguous.
+ */
+export function pageKey(route: string, block: string): string {
+	return `page:${encodeURIComponent(route)}:${encodeURIComponent(block)}`;
+}
+
+/** A page key parsed back: its route and its block, or `undefined` when it is not a page key. */
+export function parsePageKey(key: string): { readonly route: string; readonly block: string } | undefined {
+	if (!key.startsWith("page:")) return undefined;
+	const rest = key.slice("page:".length);
+	const colon = rest.indexOf(":");
+	if (colon < 0) return undefined;
+	try {
+		return { route: decodeURIComponent(rest.slice(0, colon)), block: decodeURIComponent(rest.slice(colon + 1)) };
+	} catch {
+		return undefined;
+	}
+}
+
+/** What a page's address is as one string: its kind, the workspace path's ids, the face (a view or an app), the view's
+ *  piece of the address. The page an annotation was made on is that page and no other. */
+export function pageRouteId(route: {
+	readonly kind: string;
+	readonly path?: readonly string[];
+	readonly face?: { readonly kind: string; readonly app?: string; readonly view?: string };
+	readonly piece?: readonly string[];
+}): string {
+	const path = route.path ?? [];
+	const face =
+		route.face === undefined
+			? ""
+			: route.face.kind === "app"
+				? `app:${route.face.app ?? ""}`
+				: route.face.kind === "view"
+					? `view:${route.face.view ?? ""}`
+					: route.face.kind;
+	const piece = route.piece ?? [];
+	return [route.kind, path.join("/"), face, piece.join("/")].join("|");
+}
+
+/** A page block's own anchor when its owner named one (`data-plannotator-anchor`), else `undefined`. */
+export function anchorOf(block: Element): string | undefined {
+	const anchor = block.getAttribute("data-plannotator-anchor");
+	return anchor === null || anchor.trim() === "" ? undefined : anchor.trim();
+}
+
+/** A page block's derived locator: the path of sibling indexes of the same tag from the page root (`0.2.1`), plus the
+ *  block's text digest (`~abcd1234`). The identity of a block that names an anchor is the anchor itself. */
+export function pageBlockId(block: Element, text: string, locator: string): string {
+	const anchor = anchorOf(block);
+	if (anchor !== undefined) return `anchor:${anchor}`;
+	return `loc:${locator}~${digest(normalize(text))}`;
+}
+
+/** A page block's digest: what tells the block's text apart from another block's. */
+export function pageBlockDigest(text: string): string {
+	return digest(normalize(text));
+}
+
+/** A page key's heading: the block's anchor when its owner named one (else the page's name), and the page's address as
+ *  the detail. The page's name reads its view or app id without the `toaster.` prefix and the view's piece. */
+export function pageTitle(key: string): { readonly title: string; readonly detail: string } {
+	const parsed = parsePageKey(key);
+	if (parsed === undefined) return { title: key, detail: key };
+	const [kind = "", path = "", face = "", piece = ""] = parsed.route.split("|");
+	const name =
+		face === ""
+			? kind
+			: face
+					.replace(/^view:/, "")
+					.replace(/^app:/, "")
+					.replace(/^(toaster|pi)\./, "")
+					.split(".")
+					.filter((segment, at, all) => at === 0 || segment !== all[at - 1])
+					.join(".");
+	const parts = piece === "" ? [] : piece.split("/");
+	const routeTitle = [name, ...parts].filter((each) => each !== "").join(" · ");
+	const workspace = path === "" ? "" : ` (${path.split("/").pop() ?? path})`;
+	const detail = `${routeTitle}${workspace}`;
+	const anchor = parsed.block.startsWith("anchor:") ? parsed.block.slice("anchor:".length) : undefined;
+	return { title: anchor ?? routeTitle, detail };
 }
