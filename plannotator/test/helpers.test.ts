@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { findQuote, normalize } from "../highlight.ts";
 import { COLOUR_KEYS, colourOf, DEFAULT_QUICK_RESPONSES, withColour } from "../preferences.ts";
-import { changeKey, parseChangeKey, parseFileKey, targetKindOfKey, fileKey } from "../targets.ts";
+import { changeKey, contextOf, contextsOf, parseChangeKey, parseFileKey, targetKindOfKey, fileKey } from "../targets.ts";
 import { quoteOf } from "../drafts.ts";
 import { colourOf as colourOfAgain } from "../preferences.ts";
 
@@ -113,4 +113,28 @@ test("a stored remark's quote is read from originalText or the older quote field
 	assert.equal(quick.anchor?.entry, "61");
 	// A remark stored before the rename: its quote under `quote`.
 	assert.equal(quoteOf({ id: "x", text: "t", quote: "old" }), "old");
+});
+
+test("contextsOf merges transcript rows into one conversation context, files and changes of their own", () => {
+	const record = {
+		"a:1798543480046": {},
+		"user:e:8": {},
+		"file:/tmp/notes.md": {},
+		"a:1798543488706": {},
+		"change:src/a.ts:new:3-4": {},
+		"file:/tmp/other.md": {},
+	};
+	const contexts = contextsOf(record);
+	assert.deepEqual(
+		contexts.map((context) => ({ id: context.id, kind: context.kind, keys: context.keys })),
+		[
+			{ id: "conversation", kind: "conversation", keys: ["a:1798543480046", "user:e:8", "a:1798543488706"] },
+			{ id: "file:/tmp/notes.md", kind: "file", keys: ["file:/tmp/notes.md"] },
+			{ id: "change:src/a.ts:new:3-4", kind: "change", keys: ["change:src/a.ts:new:3-4"] },
+			{ id: "file:/tmp/other.md", kind: "file", keys: ["file:/tmp/other.md"] },
+		],
+	);
+	assert.deepEqual(contextOf("thinking:e:12"), { id: "conversation", kind: "conversation" });
+	assert.deepEqual(contextOf("file:/tmp/notes.md"), { id: "file:/tmp/notes.md", kind: "file" });
+	assert.deepEqual(contextOf("change:src/a.ts:old:1-2"), { id: "change:src/a.ts:old:1-2", kind: "change" });
 });

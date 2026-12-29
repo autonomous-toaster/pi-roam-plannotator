@@ -11,6 +11,7 @@ export const messages = plannotatorPlugin.messages({
 		sending: "Sending…",
 		commentsTitle: "Comments",
 		annotationsTitle: "Annotations",
+		conversationContext: "Conversation",
 		sentFrom: "On the",
 		targetAnswer: "answer",
 		targetUser: "message",

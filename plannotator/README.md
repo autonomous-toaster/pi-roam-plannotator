@@ -16,7 +16,7 @@ default light theme.
 | --- | --- |
 | ![Selecting text shows the toolbar](docs/selection-toolbar.png) | Selecting a phrase opens Plannotator's toolbar: Copy, Comment, ⚡ Quick label, 👍 Looks good. |
 | ![Highlights and the stacked panel under the answer](docs/annotated-answer.png) | Unsent annotations are highlighted in the quick label's colour (👍 green, 🧪 blue, a comment neutral); each is listed under the answer and in the side panel. |
-| ![The Annotations side panel](docs/annotations-panel.png) | The **Annotations** panel (the session's "Add a view" → Annotations) lists every unsent annotation, grouped by what it is on. |
+| ![The Annotations side panel](docs/annotations-panel.png) | The **Annotations** panel (the session's "Add a view" → Annotations) lists every unsent annotation, grouped by context (conversation, file, change), each with its own Send Feedback and the global one at the foot. |
 | ![Clicking an annotation reveals its words](docs/annotations-panel-reveal.png) | Clicking an annotation reveals its words: the conversation scrolls to them and they carry the reserved mark apart from the colour highlight. |
 | ![The Plannotate file viewer](docs/plannotate-viewer.png) | The **Plannotate** viewer in the File pane: a Markdown file rendered and selectable. |
 | ![Selecting in the file viewer](docs/plannotate-viewer-toolbar.png) | Selecting text in the viewer opens the same toolbar. |
@@ -43,10 +43,12 @@ the screenshots live in `docs/`.
 - **Annotate a change**: selecting lines of a changed file's diff (the Changes pane, a file's "Show changes") opens
   the same toolbar and card; annotations are keyed `change:<path>:<side>:<from>-<to>`, highlighted on the diff's
   lines, and outdated (listed, not painted) when the lines no longer match.
-- **Send**: a row's **Send Feedback** under an answer sends that row's annotations; the Annotations panel's foot has
-  one global **Send Feedback** that sends **all** annotations in one message. Every split pill's caret offers **Send
-  with a note…** (a final note, sent last, full-width field) and **Done, discard N notes…** (confirm). Buttons are
-  Plannotator's `Button`; the items and words come from Plannotator's `buildDecisionSpec` (annotate arm).
+- **Send**: a row's **Send Feedback** under an answer sends that row's annotations; the Annotations panel has one
+  **Send Feedback per context** — the **conversation** (every transcript row's annotations together), a **file**, a
+  **change** — that sends only that context's annotations and clears only them, and one global **Send Feedback** at
+  its foot that sends **all** annotations in one message. Every split pill's caret offers **Send with a note…** (a
+  final note, sent last, full-width field) and **Done, discard N notes…** (confirm). Buttons are Plannotator's
+  `Button`; the items and words come from Plannotator's `buildDecisionSpec` (annotate arm).
 - **The message to the agent** is Plannotator's annotate-last shape, wrapped by `annotateMessageFeedback`:
   `# Message Annotations` → `## Message N — answer (time)` → `### K. Feedback on: "<quote>"` + the note → `### Final
   note` last → `Please address the annotation feedback above.` The transcript entry `toaster.plannotator.comments`

@@ -37,7 +37,7 @@ import { colourOf, type QuickResponse, QuickResponses, QuickResponsesShown, Rema
 import { type DraftComment, type DraftRecord, draftsOf, type DraftComments, quoteOf } from "./drafts.ts";
 import { messages } from "./messages.ts";
 import remarkStyles from "./remark.module.css";
-import { targetKindOfKey } from "./targets.ts";
+import { contextsOf, targetKindOfKey } from "./targets.ts";
 
 /** A selection read from the page: what was selected, in the reader's words, trimmed and cut to `QUOTE_MAX`, and where
  *  it is on the page. */
@@ -890,6 +890,8 @@ export function AnnotationsSide({
 	onChange,
 	onSendAll,
 	onClearAll,
+	onSendContext,
+	onClearContext,
 	onReveal,
 	lost,
 	activeId,
@@ -898,10 +900,14 @@ export function AnnotationsSide({
 }: {
 	readonly record: DraftRecord;
 	readonly onChange: (key: string, next: (now: DraftComments | null) => DraftComments | null) => void;
-	/** Sends every target's annotations in one message, with the final note when one was written ("Send with a note"). */
+	/** Sends every context's annotations in one message, with the final note when one was written ("Send with a note"). */
 	readonly onSendAll: (note?: string) => void;
-	/** Drops every target's annotations (after the control's confirm). */
+	/** Drops every context's annotations (after the control's confirm). */
 	readonly onClearAll: () => void;
+	/** Sends one context's annotations (its targets' keys), one message, with the context's optional final note. */
+	readonly onSendContext: (keys: readonly string[], note?: string) => void;
+	/** Drops one context's annotations (its targets' keys), after the control's confirm. */
+	readonly onClearContext: (keys: readonly string[]) => void;
 	/** Reveals an annotation's words where they are shown: the target's key and the annotation's id. */
 	readonly onReveal: (key: string, id: string) => void;
 	/** The annotation ids (by target key) whose words could not be found. */
@@ -914,9 +920,50 @@ export function AnnotationsSide({
 	const { t } = useMessages(messages);
 	const scope = usePlannotatorScope();
 	const [editing, setEditing] = useState<{ readonly key: string; readonly index: number } | undefined>();
-	const keys = Object.keys(record);
-	// The targets in the order they were first annotated (the record's keys).
-	const count = keys.reduce((sum, key) => sum + record[key]!.comments.length, 0);
+	const contexts = contextsOf(record);
+	// The contexts in the order each was first annotated (the record's keys); the count of every annotation in the panel.
+	const count = Object.keys(record).reduce((sum, key) => sum + (record[key]?.comments.length ?? 0), 0);
+	/** One target's annotations, as a CommentPanel: edit, delete, reveal, the lost note; the send is the context's. */
+	const targetPanel = (key: string, withSend: boolean, keys: readonly string[]) => {
+		const drafts = record[key];
+		if (drafts === undefined) return null;
+		const kind = targetKindOfKey(key);
+		const lostHere = lost.get(key);
+		const lostIndices = new Set<number>();
+		if (lostHere !== undefined) {
+			drafts.comments.forEach((comment, index) => {
+				if (lostHere.has(comment.id)) lostIndices.add(index);
+			});
+		}
+		return (
+			<div className={remarkStyles.group} data-toaster-plannotator-side-group={key} data-kind={kind} key={key}>
+				<GroupTitle groupKey={key} t={t} />
+				<CommentPanel
+					activeId={activeId}
+					drafts={drafts}
+					editing={editing?.key === key ? editing.index : undefined}
+					lost={lostIndices.size === 0 ? undefined : lostIndices}
+					onClear={withSend ? () => onClearContext(keys) : undefined}
+					onEdit={(index) => setEditing(index === undefined ? undefined : { key, index })}
+					onReveal={(index) => {
+						const comment = drafts.comments[index];
+						if (comment !== undefined) onReveal(key, comment.id);
+					}}
+					onSaveEdit={(index, text) => {
+						onChange(key, (now) => withComment(now, index, text));
+						setEditing(undefined);
+					}}
+					onRemove={(index) => {
+						onChange(key, (now) => withComment(now, index, undefined));
+						if (editing?.key === key) setEditing(undefined);
+					}}
+					onSend={withSend ? (note) => onSendContext(keys, note) : undefined}
+					sending={sending}
+					error={error}
+				/>
+			</div>
+		);
+	};
 	return (
 		<div
 			className={`${scope} toaster-plannotator-side`}
@@ -936,40 +983,34 @@ export function AnnotationsSide({
 				{t("annotationsTitle")} · {count}
 			</span>
 			{count === 0 ? <span className="text-[13px] text-muted-foreground">{t("sideEmpty")}</span> : null}
-			{keys.map((key) => {
-				const drafts = record[key]!;
-				const kind = targetKindOfKey(key);
-				const lostHere = lost.get(key);
-				const lostIndices = new Set<number>();
-				if (lostHere !== undefined) {
-					drafts.comments.forEach((comment, index) => {
-						if (lostHere.has(comment.id)) lostIndices.add(index);
-					});
-				}
+			{contexts.map((context) => {
+				const contextCount = context.keys.reduce((sum, key) => sum + (record[key]?.comments.length ?? 0), 0);
 				return (
-					<div className={remarkStyles.group} data-toaster-plannotator-side-group={key} data-kind={kind} key={key}>
-						<GroupTitle groupKey={key} t={t} />
-						<CommentPanel
-							activeId={activeId}
-							drafts={drafts}
-							editing={editing?.key === key ? editing.index : undefined}
-							lost={lostIndices.size === 0 ? undefined : lostIndices}
-							onEdit={(index) => setEditing(index === undefined ? undefined : { key, index })}
-							onReveal={(index) => {
-								const comment = drafts.comments[index];
-								if (comment !== undefined) onReveal(key, comment.id);
-							}}
-							onSaveEdit={(index, text) => {
-								onChange(key, (now) => withComment(now, index, text));
-								setEditing(undefined);
-							}}
-							onRemove={(index) => {
-								onChange(key, (now) => withComment(now, index, undefined));
-								if (editing?.key === key) setEditing(undefined);
-							}}
-							sending={sending}
-							error={error}
-						/>
+					<div
+						className={remarkStyles.context}
+						data-toaster-plannotator-context={context.id}
+						data-kind={context.kind}
+						key={context.id}
+					>
+						{context.kind === "conversation" ? (
+							// The conversation: its rows (each its own heading), one Send Feedback for them all.
+							<>
+								<span className={remarkStyles.contextTitle}>{t("conversationContext")}</span>
+								{context.keys.map((key) => targetPanel(key, false, context.keys))}
+								<div style={{ display: "flex", justifyContent: "flex-end" }}>
+									<SendDecision
+										busy={sending}
+										count={contextCount}
+										error={error}
+										onClear={() => onClearContext(context.keys)}
+										onSend={(note) => onSendContext(context.keys, note)}
+									/>
+								</div>
+							</>
+						) : (
+							// A file or a change: one group, its own Send Feedback.
+							targetPanel(context.keys[0]!, true, context.keys)
+						)}
 					</div>
 				);
 			})}

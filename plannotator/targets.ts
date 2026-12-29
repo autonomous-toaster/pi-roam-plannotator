@@ -54,6 +54,46 @@ export function parseFileKey(key: string): string | undefined {
 	return key.startsWith("file:") ? key.slice("file:".length) : undefined;
 }
 
+/** What a context is: where the annotations were made — the conversation (every transcript row), a file, a change. */
+export type ContextKind = "conversation" | "file" | "change";
+
+/** A context: its id (which context), its kind and the drafts keys it holds (the record's keys, in the record's order). */
+export type Context = {
+	readonly id: string;
+	readonly kind: ContextKind;
+	readonly keys: readonly string[];
+};
+
+/** The context a drafts key belongs to: every transcript row key (`targetKindOfKey` "row") is the one conversation
+ *  context; a file key is that file's context (`file:<path>`), a change key that change's (`change:…`). */
+export function contextOf(key: string): { readonly id: string; readonly kind: ContextKind } {
+	const kind = targetKindOfKey(key);
+	if (kind === "file") return { id: key, kind: "file" };
+	if (kind === "change") return { id: key, kind: "change" };
+	return { id: "conversation", kind: "conversation" };
+}
+
+/**
+ * The record's keys grouped by context, in the order each context was first annotated (the record's keys): the
+ * conversation's rows together under `conversation`, each file its own, each change its own. Keys with no drafts are
+ * skipped (the record holds only targets with drafts).
+ */
+export function contextsOf(record: { readonly [key: string]: unknown }): readonly Context[] {
+	const contexts: { id: string; kind: ContextKind; keys: string[] }[] = [];
+	const at = new Map<string, (typeof contexts)[number]>();
+	for (const key of Object.keys(record)) {
+		const { id, kind } = contextOf(key);
+		let context = at.get(id);
+		if (context === undefined) {
+			context = { id, kind, keys: [] };
+			at.set(id, context);
+			contexts.push(context);
+		}
+		context.keys.push(key);
+	}
+	return contexts;
+}
+
 /** The normalized text of a row's element: its drawn words (`innerText`), white space collapsed, trimmed. */
 export function rowText(element: HTMLElement): string {
 	return normalize(element.innerText ?? element.textContent ?? "");

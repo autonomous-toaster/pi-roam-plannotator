@@ -618,6 +618,31 @@ function AnnotationsView({ session }: SidePartProps<undefined>) {
 		if (result.kind === "done") setError(undefined);
 		else setError(result.error);
 	};
+	// One context's annotations (the conversation's rows, a file's, a change's), one message, with its own optional
+	// final note; only that context's drafts are cleared when it lands.
+	const sendContext = async (keys: readonly string[], note?: string) => {
+		const rows = rowsOf(record, keys);
+		if (rows.length === 0) return;
+		const first = record[keys[0]!] ?? record[Object.keys(record)[0]!];
+		const result = await sender.send(rows, note, first?.requestId ?? newRequestId(), () =>
+			setRecord((now) => {
+				let next = now;
+				for (const key of keys) next = withDrafts(next, key, null);
+				return next;
+			}),
+		);
+		if (result.kind === "done") setError(undefined);
+		else setError(result.error);
+	};
+	// Drops one context's annotations only (after the control's own confirm).
+	const clearContext = (keys: readonly string[]) => {
+		setError(undefined);
+		setRecord((now) => {
+			let next = now;
+			for (const key of keys) next = withDrafts(next, key, null);
+			return next;
+		});
+	};
 	// Revealing a file's or a change's annotation opens its place in the session's area (a transcript row is answered
 	// by the layer itself, the row already shown).
 	const EntryLink = useComponent(TranscriptEntryLink);
@@ -685,8 +710,10 @@ function AnnotationsView({ session }: SidePartProps<undefined>) {
 				setError(undefined);
 				setRecord(() => ({}));
 			}}
+			onClearContext={(keys) => clearContext(keys)}
 			onReveal={onReveal}
 			onSendAll={(note) => void sendAll(note)}
+			onSendContext={(keys, note) => void sendContext(keys, note)}
 			record={record}
 			sending={sender.pending}
 			/>
@@ -771,7 +798,9 @@ function rowOf(key: string, drafts: DraftComments, answerAt: string): SendArgs["
 	}));
 	if (kind === "file") {
 		const path = parseFileKey(key) ?? key;
-		return { targetKind: "file", answerKey: key, answerAt: path, file: { path }, comments };
+		// The path lives in the target (`file.path`); `answerAt` is capped at 120 characters for a row's name, too short
+		// for a full path, and the file's message reads the target's path, not this.
+		return { targetKind: "file", answerKey: key, answerAt: "", file: { path }, comments };
 	}
 	if (kind === "change") {
 		const parsed = parseChangeKey(key);
@@ -779,19 +808,24 @@ function rowOf(key: string, drafts: DraftComments, answerAt: string): SendArgs["
 			return {
 				targetKind: "change",
 				answerKey: key,
-				answerAt: parsed.path,
+				answerAt: "",
 				change: { path: parsed.path, side: parsed.side as "old" | "new", from: parsed.from, to: parsed.to },
 				comments,
 			};
 		}
 	}
-	return { targetKind: kindOfKey(key), answerKey: key, answerAt, comments };
+	return { targetKind: kindOfKey(key), answerKey: key, answerAt: answerAt.slice(0, 120), comments };
 }
 
-/** A send's rows from the drafts record: every target with drafts. */
-function rowsOf(record: DraftRecord): SendArgs["rows"] {
+/** A send's rows from the drafts record: every target with drafts, or only `keys` (one context's targets, in the
+ *  panel's order). A key with no drafts is skipped. */
+function rowsOf(record: DraftRecord, keys?: readonly string[]): SendArgs["rows"] {
 	const rows: SendArgs["rows"] = [];
-	for (const [key, drafts] of Object.entries(record)) rows.push(rowOf(key, drafts, ""));
+	const each = keys === undefined ? Object.keys(record) : keys;
+	for (const key of each) {
+		const drafts = record[key];
+		if (drafts !== undefined) rows.push(rowOf(key, drafts, ""));
+	}
 	return rows;
 }
 
