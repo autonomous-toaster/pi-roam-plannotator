@@ -58,6 +58,14 @@ the screenshots live in `docs/`.
   with their `LABEL_COLOR_MAP` colours; reset button; on/off switch).
 - The panels paint the theme's own surface (`--background`/`--foreground`), since many Plannotator themes (dracula,
   nord, one-dark-pro, …) have no light variant; themes that do follow Pi's colour scheme.
+- **The composer's Plannotator button** (beside Send, in a session whose conversation is known): a menu — **Review
+  current changes**, **Annotate a file…**, **Annotate a folder…**. Picking one runs the *vanilla* Plannotator CLI
+  (`plannotator review --json` / `plannotator annotate <path> --json`) on the conversation's machine, in its folder,
+  from the plugin's server: the CLI opens the Plannotator UI in the browser there (a file or a folder of documents for
+  annotate), and what the person submits comes back to the chat as their message — the CLI's feedback as the plugin's
+  `toaster.plannotator.comments` entry. No agent turn is spent; the run goes on if the page is left, and a person who
+  may not send to the session's agent is refused. The button's setting (`browserButton`, on by default) hides it;
+  it needs the `plannotator` CLI on the session's machine (the page says so when it is missing).
 - The built-in answer foot (Copy, Quote, time) is untouched.
 
 ## From Plannotator
@@ -75,11 +83,18 @@ pill from the spec with Plannotator's `Button`), `@plannotator/ui/configure` (dy
 - `plugin.json`, `plugin.ts`, `web-plugin.ts` — the manifest (`toaster.plannotator`, requires `pi.transcript`,
   `pi.sessions`, `pi.markdown-documents`, `pi.files`) and the name makers.
 - `contract.ts` — `AnswerComment`, `SendRow`, `SendArgs`, `AnswerCommentsData`, the `AnswerComments` entry
-  (`toaster.plannotator.comments`), the `AnnotateSend` remote (`toaster.plannotator.send`).
+  (`toaster.plannotator.comments`), the `AnnotateSend` remote (`toaster.plannotator.send`), and the `AnnotateRun`
+  remote (`toaster.plannotator.run`: the composer button's vanilla CLI runs).
 - `server.ts` — `AnnotateSend.send`: a person with `send` access to the session's agent; places the entry via
-  `SessionControl.send` (request id `annotate:<keys>:<id>`); builds the text (`commentsText`).
-- `preferences.ts`, `preferences.web.tsx` — `RemarkTheme`, `QuickResponses`, `QuickResponsesShown` and their settings
-  views.
+  `SessionControl.send` (request id `annotate:<keys>:<id>`); builds the text (`commentsText`). Also `AnnotateRun`:
+  reaches the conversation's machine (`pi.environments`), checks the person's reach and the CLI, runs
+  `plannotator review/annotate --json` in the conversation's folder detached from the page, and places the CLI's
+  feedback as the person's `toaster.plannotator.comments` entry.
+- `preferences.ts`, `preferences.web.tsx` — `RemarkTheme`, `QuickResponses`, `QuickResponsesShown`,
+  `BrowserButtonShown` and their settings views.
+- `browser-button.tsx` — the composer's Plannotator button (a `composerPart` of the `controls` slot): its menu, the
+  `FilePicker`/`FolderPicker` sheets, the run's outcome.
+- `cli-result.ts` — the vanilla CLI's `--json` result read into the message (or cancelled / nothing to send).
 - `annotate.tsx` — selection (`useTranscriptSelection`, `rowElementOf`, `targetOf`, `kindOfKey`), `SelectionToolbar`,
   `CommentCard`, `CommentPanel` + `RemarkCard` + `RemarkMark`, `SendDecision`, `AnnotationsSide`,
   `usePlannotatorScope`.

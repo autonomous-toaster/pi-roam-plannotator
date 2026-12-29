@@ -9,6 +9,7 @@
 		"pi.transcript",
 		"pi.sessions",
 		"pi.markdown-documents",
-		"pi.files"
+		"pi.files",
+		"pi.environments"
 	]
 }

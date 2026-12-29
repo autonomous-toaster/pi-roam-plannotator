@@ -29,11 +29,13 @@ import {
 import { useRoute } from "@earendil-works/pi-roam/v1/web/kit";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { preferenceSection, preferenceView, usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
+import { BrowserButtonShown } from "./preferences.ts";
 import { colourOf, QuickResponses, RemarkTheme } from "./preferences.ts";
-import { QuickResponsesSection, ThemePicker } from "./preferences.web.tsx";
+import { BrowserButtonToggle, QuickResponsesSection, ThemePicker } from "./preferences.web.tsx";
 import {
 	AnswerFoot,
 	type AnswerFootProps,
+	composerPart,
 	entryRenderer,
 	SessionParts,
 	sidePart,
@@ -41,6 +43,7 @@ import {
 	TranscriptEntryLink,
 	useSessionSide,
 } from "@earendil-works/pi-roam/v1/web/transcript";
+import { BrowserButton } from "./browser-button.tsx";
 import { FilePane, fileViewer } from "@earendil-works/pi-roam/v1/web/files";
 import { useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions";
 import { ChangesPaneToken } from "@earendil-works/pi-roam/v1/web/vcs";
@@ -131,6 +134,15 @@ export default defineFacet((_host, self) => {
 		title: messages.message("quickResponsesTitle"),
 		icon: DraftIcon,
 		component: QuickResponsesSection,
+	});
+	// The composer's Plannotator button (the vanilla CLI in the browser) and its setting.
+	composerPart(self, { slot: "controls", part: plannotatorWeb.id("browser"), component: BrowserButton });
+	preferenceView(self, {
+		preference: BrowserButtonShown,
+		title: messages.message("browserButtonTitle"),
+		group: messages.message("themeGroup"),
+		description: messages.message("browserButtonHint"),
+		component: BrowserButtonToggle,
 	});
 });
 
@@ -867,14 +879,22 @@ function useSend(session: string) {
 function AnswerCommentsBody({ entry }: { readonly entry: { readonly data: AnswerCommentsData } }) {
 	const { t } = useMessages(messages);
 	const { note } = entry.data;
-	const rows = entry.data.rows ?? [
-		{
-			targetKind: entry.data.targetKind,
-			answerKey: entry.data.answerKey ?? "",
-			answerAt: entry.data.answerAt ?? "",
-			comments: entry.data.comments ?? [],
-		},
-	];
+	// An entry stored before rows existed carries one row's fields at the top; an entry with only a note (the vanilla
+	// CLI's result, placed by the composer button) has no row at all.
+	const legacy =
+		entry.data.answerKey !== undefined || entry.data.targetKind !== undefined || entry.data.comments !== undefined;
+	const rows =
+		entry.data.rows ??
+		(legacy
+			? [
+					{
+						targetKind: entry.data.targetKind,
+						answerKey: entry.data.answerKey ?? "",
+						answerAt: entry.data.answerAt ?? "",
+						comments: entry.data.comments ?? [],
+					},
+				]
+			: []);
 	return (
 		<div data-toaster-plannotator-sent="" data-toaster-plannotator-sent-rows={rows.length}>
 			{rows.map((row, at) => (

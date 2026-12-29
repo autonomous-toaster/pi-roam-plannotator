@@ -9,7 +9,7 @@
 // not change once committed, so the quote is the words the page read; the key names the row (the answer's key for an
 // answer, `kind:hash` of the row's text otherwise).
 
-import { arr, int, method, obj, oneOf, opt, type Static, str, Server } from "@earendil-works/pi-roam/v1";
+import { arr, int, lit, method, obj, oneOf, opt, type Static, str, Server, SessionId, union } from "@earendil-works/pi-roam/v1";
 import { plannotatorPlugin } from "./plugin.ts";
 
 /** The longest comment, in Unicode code points (as the schema counts them). */
@@ -138,5 +138,50 @@ export const AnnotateSend = plannotatorPlugin.remote("send", {
 	state: {},
 	methods: {
 		send: method(SendArgs, obj({ sent: str() })),
+	},
+});
+
+/** What a run of the vanilla Plannotator CLI (the composer button) came to. */
+export const RunOutcome = union([
+	obj({ placed: lit(true) }),
+	obj({
+		placed: lit(false),
+		/** The person closed Plannotator without submitting: nothing placed. */
+		cancelled: opt(lit(true)),
+		/** Why nothing was placed: the CLI is not installed, the path names nothing, nothing was written, or a refusal. */
+		error: opt(oneOf("notInstalled", "noPath", "nothingToSend")),
+	}),
+]);
+
+/** What a run of the CLI came to (see `RunOutcome`). */
+export type RunOutcome = Static<typeof RunOutcome>;
+
+/** Where the conversation works: the machine and the folder, as the page read them (`useConversationLocation`). */
+export const RunLocation = obj({ machine: str({ min: 1, max: 200 }), folder: str({ min: 1, max: 4_096 }) });
+
+/** Where the conversation works (see `RunLocation`). */
+export type RunLocation = Static<typeof RunLocation>;
+
+/**
+ * The remote the page calls to run the vanilla Plannotator CLI on the conversation's machine (the composer button):
+ * `review` runs `plannotator review --json` in the conversation's folder, `annotate` runs `plannotator annotate <path>
+ * --json` on a file or a folder; the CLI opens the browser there and prints its JSON when the person submits, and the
+ * result is placed in the conversation as the calling person's `AnswerComments` message. Served on the server's host;
+ * admitted for a person who may use the machine at the session and may send to the session's agent.
+ */
+export const AnnotateRun = plannotatorPlugin.remote("run", {
+	version: 1,
+	params: { session: SessionId },
+	hostAddress: () => Server(),
+	admission: obj({}),
+	state: {},
+	methods: {
+		/** Review the conversation's current changes: `plannotator review --json` in `at`'s folder. */
+		review: method(obj({ conversation: str({ min: 1, max: 200 }), at: RunLocation }), RunOutcome),
+		/** Annotate a file or a folder: `plannotator annotate <path> --json` (`path` as given, or a full path). */
+		annotate: method(
+			obj({ conversation: str({ min: 1, max: 200 }), at: RunLocation, path: str({ min: 1, max: 4_096 }) }),
+			RunOutcome,
+		),
 	},
 });

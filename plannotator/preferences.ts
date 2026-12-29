@@ -146,3 +146,11 @@ export const QuickResponsesShown = plannotatorPlugin.preference<boolean>("quick-
 	schema: bool(),
 	default: true,
 });
+
+/** Whether the composer shows the Plannotator button beside Send (the vanilla CLI in the browser): true when not
+ *  chosen. Off, the button is not offered; the in-place annotations are not affected. */
+export const BrowserButtonShown = plannotatorPlugin.preference<boolean>("browser-button", {
+	version: 1,
+	schema: bool(),
+	default: true,
+});

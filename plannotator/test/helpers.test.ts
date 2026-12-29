@@ -138,3 +138,34 @@ test("contextsOf merges transcript rows into one conversation context, files and
 	assert.deepEqual(contextOf("file:/tmp/notes.md"), { id: "file:/tmp/notes.md", kind: "file" });
 	assert.deepEqual(contextOf("change:src/a.ts:old:1-2"), { id: "change:src/a.ts:old:1-2", kind: "change" });
 });
+
+test("cliResult reads the CLI's annotate and review JSON", async () => {
+	const { cliResult } = await import("../cli-result.ts");
+	// annotate: feedback text is the message.
+	assert.deepEqual(cliResult("annotate", JSON.stringify({ feedback: "# Plan Feedback\n\nLooks good" })), {
+		kind: "message",
+		text: "# Plan Feedback\n\nLooks good",
+	});
+	// exit: the person closed the window without submitting.
+	assert.deepEqual(cliResult("annotate", JSON.stringify({ feedback: "", exit: true })), { kind: "cancelled" });
+	assert.deepEqual(cliResult("review", JSON.stringify({ approved: false, exit: true })), { kind: "cancelled" });
+	// nothing to send.
+	assert.deepEqual(cliResult("annotate", JSON.stringify({ feedback: "", nothingToSend: true })), {
+		kind: "nothingToSend",
+	});
+	assert.deepEqual(cliResult("annotate", JSON.stringify({ feedback: "   " })), { kind: "nothingToSend" });
+	// review: approved with no words.
+	assert.deepEqual(cliResult("review", JSON.stringify({ approved: true })), { kind: "message", text: "Approved" });
+	assert.deepEqual(cliResult("review", JSON.stringify({ approved: true, feedback: "Looks fine." })), {
+		kind: "message",
+		text: "Looks fine.",
+	});
+	assert.deepEqual(cliResult("review", JSON.stringify({ approved: false, feedback: "Rename this." })), {
+		kind: "message",
+		text: "Rename this.",
+	});
+	// empty stdout: nothing.
+	assert.deepEqual(cliResult("review", ""), { kind: "nothingToSend" });
+	// a shape not recognised is kept as raw text.
+	assert.deepEqual(cliResult("annotate", "not json"), { kind: "message", text: "not json" });
+});

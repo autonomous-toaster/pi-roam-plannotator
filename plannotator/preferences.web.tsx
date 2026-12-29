@@ -4,7 +4,7 @@
 // Save; a Reset puts Plannotator's defaults back, and a switch turns the chips off).
 
 import { Button, IconButton, Input, Text, TextArea, Tooltip } from "@earendil-works/elanor-react";
-import { CloseIcon, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { CloseIcon, SwitchRow, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import {
 	PreferenceChoice,
 	type PreferenceControlProps,
@@ -14,6 +14,7 @@ import {
 import { useState } from "react";
 import { messages } from "./messages.ts";
 import {
+	BrowserButtonShown,
 	COLOUR_KEYS,
 	type ColourKey,
 	colourOf,
@@ -222,5 +223,20 @@ export function QuickResponsesSection(_props: PreferenceSectionProps) {
 				</Text>
 			)}
 		</div>
+	);
+}
+
+/** Whether the composer shows the Plannotator button (the vanilla CLI in the browser): a switch row. */
+export function BrowserButtonToggle(named: PreferenceControlProps) {
+	const [shown, set] = usePreference(BrowserButtonShown);
+	const action = useAction();
+	return (
+		<SwitchRow
+			checked={shown}
+			data={{ "data-toaster-plannotator-browser-button-toggle": "" }}
+			description={named.description}
+			label={named.label}
+			onChange={(next) => void action.run((ctx) => set(next, ctx))}
+		/>
 	);
 }
