@@ -4,7 +4,7 @@ Plannotator for Pi Roam: select text in a session's transcript, comment on it wi
 (`@plannotator/ui`, `@plannotator/core`), and send the remarks to the session's agent — in place, no browser tab.
 
 - `plannotator/` — the plugin (`toaster.plannotator`, title "Plannotator"). See its `README.md`.
-- Roadmap: annotate the chat (done), annotate a file (phase 2), review over `pi.vcs` diffs (phase 3). Plannotator's
+- Annotate the chat (done), annotate a file in the File pane's viewer, review over `pi.vcs` diffs (phase 3). Plannotator's
   Inbox is out of scope.
 
 ```sh

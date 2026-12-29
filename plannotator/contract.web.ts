@@ -1,4 +1,4 @@
-// The Plannotator plugin's page-only contract: the Remarks side panel's token (`RemarksPane`, a side entry of
+// The Plannotator plugin's page-only contract: the Annotations side panel's token (`AnnotationsPane`, a side entry of
 // `SessionParts`), named by `web.tsx` alone (contract.ts is shared with the server facet, which has no page API).
 
 import { plannotatorWeb } from "./web-plugin.ts";
@@ -9,4 +9,4 @@ import { plannotatorWeb } from "./web-plugin.ts";
  * caret: Send with a note…). Opened from the session header's Remarks button (and closed by its tab's ×, as any side
  * entry).
  */
-export const RemarksPane = plannotatorWeb.sidePart<undefined>("remarks");
+export const AnnotationsPane = plannotatorWeb.sidePart<undefined>("annotations");

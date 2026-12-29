@@ -33,13 +33,21 @@ import { buildDecisionSpec, type DecisionMenuItem, type DecisionSpec } from "@pl
 import { CommentPopover } from "@plannotator/ui/components/CommentPopover";
 import { type QuickLabel, saveQuickLabels } from "@plannotator/ui/utils/quickLabels";
 import { COMMENT_MAX, QUOTE_MAX } from "./contract.ts";
-import { type QuickResponse, QuickResponses, QuickResponsesShown, RemarkTheme } from "./preferences.ts";
-import { type DraftComment, type DraftRecord, draftsOf, type DraftComments } from "./drafts.ts";
+import { colourOf, type QuickResponse, QuickResponses, QuickResponsesShown, RemarkTheme } from "./preferences.ts";
+import { type DraftComment, type DraftRecord, draftsOf, type DraftComments, quoteOf } from "./drafts.ts";
 import { messages } from "./messages.ts";
+import remarkStyles from "./remark.module.css";
+import { targetKindOfKey } from "./targets.ts";
 
 /** A selection read from the page: what was selected, in the reader's words, trimmed and cut to `QUOTE_MAX`, and where
  *  it is on the page. */
-export type SelectedWords = { readonly quote: string; readonly rect: DOMRect };
+export type SelectedWords = {
+	readonly quote: string;
+	readonly rect: DOMRect;
+	/** Where the selected words start in the target's normalized text (the anchor an annotation keeps): white space
+	 *  collapsed and trimmed, as `rowText` reads it. */
+	readonly at: number;
+};
 
 /** What a selection is on: the transcript row it lies in. */
 export type RowTarget = {
@@ -136,8 +144,13 @@ export function rowElementOf(node: Node | null): { readonly element: HTMLElement
 /** The target of a selection in `element` (a row's marked element): its kind, element and key. */
 export function targetOf(element: HTMLElement, marker: string): RowTarget {
 	const kind = kindOf(marker);
-	// A row's own drawn words: a row element whose text is its content (a call's card holds its name and result too,
-	// which is what the reader sees).
+	// The row's own key, as the transcript's row wrapper carries it (`data-row-key`: `a:<time>` for an answer,
+	// `e:<entry>` for a message, …): stable across re-renders and time labels, and the same key the transcript's own
+	// anchors use. An answer's key is the answer's own (`a:<time>`, the foot's `answer.key`); any other row's is
+	// `<kind>:<row key>`. A row without a wrapper (a row drawn outside the transcript's list) falls back to
+	// `<kind>:<digest>` of its drawn words.
+	const rowKey = element.closest("[data-row-key]")?.getAttribute("data-row-key") ?? "";
+	if (rowKey !== "") return { kind, element, key: kind === "answer" ? rowKey : `${kind}:${rowKey}` };
 	const words = normalized((element as HTMLElement).innerText ?? element.textContent ?? "");
 	return { kind, element, key: `${kind}:${digest(words)}` };
 }
@@ -194,7 +207,21 @@ function readSelection(
 	const range = selection.getRangeAt(0);
 	const words = normalized(selection.toString());
 	if (words === "") return undefined;
-	return { quote: cutQuote(words), rect: range.getBoundingClientRect(), target: targetOf(root, marker) };
+	return {
+		quote: cutQuote(words),
+		rect: range.getBoundingClientRect(),
+		at: offsetIn(root, range),
+		target: targetOf(root, marker),
+	};
+}
+
+/** Where selection `range`'s start is in `root`'s normalized text: the normalized text from `root`'s start to the
+ *  range's start, trimmed's length (white space collapsed, as `normalized` reads a row's words). */
+function offsetIn(root: HTMLElement, range: Range): number {
+	const before = range.cloneRange();
+	before.selectNodeContents(root);
+	before.setEnd(range.startContainer, range.startOffset);
+	return normalized(before.toString()).length;
 }
 
 /** Where a floating card goes near `rect`: below it, centred, kept on the page (the card is `width` × `height` at
@@ -207,22 +234,29 @@ function placeNear(rect: DOMRect, width: number, height: number): { readonly lef
 	return { left, top };
 }
 
-/** The colours Plannotator's quick labels take (`LABEL_COLOR_MAP`'s keys), cycled over our list when it has none. */
-const LABEL_COLORS = ["blue", "red", "orange", "yellow", "purple", "teal", "pink", "green", "cyan", "amber"] as const;
+/**
+ * The id a quick response is known by in Plannotator's quick-label list: its word in kebab case, else `response-<place>`.
+ * The toolbar hands the label back by this id, so the response it is is found whatever two responses share.
+ */
+export function quickLabelId(response: QuickResponse, at: number): string {
+	return (
+		response.text
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, "-")
+			.replace(/^-|-$/g, "") || `response-${at}`
+	);
+}
 
 /**
  * The person's quick responses as Plannotator's `QuickLabel`s (its toolbar and picker read those from its config store):
- * the emoji, the word and the note as `tip`; a colour by position (Plannotator's palette), and an id from the word.
+ * the emoji, the word and the note as `tip`; the response's own colour (Plannotator's palette), and the id from the word.
  */
 export function plannotatorQuickLabels(responses: readonly QuickResponse[]): QuickLabel[] {
 	return responses.map((response, at) => ({
-		id: response.text
-			.toLowerCase()
-			.replace(/[^a-z0-9]+/g, "-")
-			.replace(/^-|-$/g, "") || `response-${at}`,
+		id: quickLabelId(response, at),
 		emoji: response.emoji,
 		text: response.text,
-		color: LABEL_COLORS[at % LABEL_COLORS.length]!,
+		color: colourOf(response, at),
 		...(response.tip === undefined ? {} : { tip: response.tip }),
 	}));
 }
@@ -252,8 +286,8 @@ export function SelectionToolbar({
 	readonly selection: SelectedWords;
 	/** Opens the comment card (one's own words). */
 	readonly onComment: () => void;
-	/** A quick response pressed: adds its comment at once. */
-	readonly onQuick: (response: QuickResponse) => void;
+	/** A quick response pressed, with the colour its annotation takes: adds its annotation at once. */
+	readonly onQuick: (response: QuickResponse, color: import("./preferences.ts").ColourKey) => void;
 	readonly onCancel: () => void;
 }) {
 	const [quicks] = usePreference(QuickResponses);
@@ -294,8 +328,20 @@ export function SelectionToolbar({
 						onAnnotate={() => undefined}
 						onClose={onCancel}
 						onQuickLabel={(label) => {
-							const response = quicks.find((each) => each.text === label.text && each.emoji === label.emoji);
-							if (response !== undefined) onQuick(response);
+							// Plannotator's own 👍 button hands `THUMBS_UP_LABEL` (id "thumbs-up"), not one of the person's
+							// quick-label ids: matched by its word and emoji then, as the picker's labels are by id. A label
+							// none of the person's responses match (they removed it) still annotates: the pressed label
+							// itself, in Plannotator's colour for its word.
+							const byId = quicks.findIndex((each, at) => quickLabelId(each, at) === label.id);
+							const at =
+								byId >= 0
+									? byId
+									: quicks.findIndex((each) => each.text === label.text && each.emoji === label.emoji);
+							if (at >= 0) onQuick(quicks[at]!, colourOf(quicks[at]!, at));
+							else {
+								const response: QuickResponse = { emoji: label.emoji, text: label.text, ...(label.tip === undefined ? {} : { tip: label.tip }) };
+								onQuick(response, colourOf(response, 0));
+							}
 						}}
 						onRequestComment={() => onComment()}
 						positionMode="center-above"
@@ -383,7 +429,8 @@ export function CommentCard({
  * Plannotator's `DecisionControl` component itself cannot be bundled (it imports `@base-ui/react/dialog`, which a Pi
  * Roam plugin may not), so this draws the same two-segment pill with Plannotator's own `Button`
  * (`@plannotator/ui/components/ui/button`), an Elanor `Menu` for the caret and a textarea for the note, and takes the
- * words and items from the spec. `allowNote` offers "Send with a note…" (the Remarks panel's global send only).
+ * words and items from the spec. Every send offers "Send with a note…": a row's send sends that row's annotations
+ * with the final note, the panel's sends every target's.
  */
 export function SendDecision({
 	count,
@@ -391,7 +438,6 @@ export function SendDecision({
 	onSend,
 	onClear,
 	error,
-	allowNote = false,
 }: {
 	/** How many comments are to be sent (not sent yet). */
 	readonly count: number;
@@ -401,9 +447,6 @@ export function SendDecision({
 	/** Drops them (after Plannotator's own confirm). */
 	readonly onClear: () => void;
 	readonly error: string | undefined;
-	/** Whether the caret offers "Send with a note…" (the Remarks panel's global send): only one final note rides a
-	 *  send of *all* the remarks. A row's send under an answer has no note of its own (each remark already is one). */
-	readonly allowNote?: boolean;
 }) {
 	const { t } = useMessages(messages);
 	const scope = usePlannotatorScope();
@@ -414,8 +457,8 @@ export function SendDecision({
 		hasFeedback: count > 0,
 		approvalNotesSupported: false,
 	});
-	// The note composer is the caret's when `allowNote`; a row's send keeps only the discard item there.
-	const items = allowNote ? spec.items : spec.items.filter((item) => item.composer === undefined);
+	// Every send's caret offers "Send with a note…" and "Done, discard N notes…" (Plannotator's own items).
+	const items = spec.items;
 	const popup = usePopup();
 	// The item whose composer or confirm shows in place of the menu (`undefined`: the menu closed).
 	const [showing, setShowing] = useState<DecisionMenuItem | undefined>();
@@ -583,6 +626,98 @@ export function SendDecision({
  * place, its trash deletes it), then the `SendDecision` when `onSend`/`onClear` are given (absent: the Remarks panel
  * sends). While a send is out the list is frozen. `editing` is the index being edited (or `undefined`).
  */
+/**
+ * One annotation's colour mark: the quick label that wrote it (its emoji and word) in the annotation's colour, or a
+ * neutral dot for one written by hand. Drawn above the Plannotator annotation card, in the card's panel colour.
+ */
+export function RemarkMark({ comment }: { readonly comment: DraftComment }) {
+	const label = comment.label;
+	if (label === undefined) return null;
+	return (
+		<span className={remarkStyles.label} data-toaster-plannotator-mark={label.id} data-color={comment.color ?? ""}>
+			{label.emoji === "" ? null : <span aria-hidden="true">{label.emoji}</span>}
+			<span>{label.text}</span>
+		</span>
+	);
+}
+
+/** One annotation, drawn as Plannotator's `AnnotationCard` with its colour mark above it (a panel's row). Clicking it
+ *  (not its edit or delete controls) asks to reveal its words where they are shown (`onReveal`). When its words could
+ *  not be found (`lost`), a line says so. */
+export function RemarkCard({
+	comment,
+	index,
+	frozen,
+	onSaveEdit,
+	onRemove,
+	onReveal,
+	lost,
+	active,
+}: {
+	readonly comment: DraftComment;
+	readonly index: number;
+	readonly frozen: boolean;
+	readonly onSaveEdit: (text: string) => void;
+	readonly onRemove: () => void;
+	readonly onReveal?: (() => void) | undefined;
+	readonly lost?: boolean | undefined;
+	readonly active?: boolean | undefined;
+}) {
+	const { t } = useMessages(messages);
+	return (
+		<div
+			className={remarkStyles.remark}
+			data-color={comment.color ?? ""}
+			data-toaster-plannotator-draft={index}
+			data-toaster-plannotator-active={active ? "" : undefined}
+			onClick={
+				onReveal === undefined
+					? undefined
+					: (event) => {
+							// A press on the card's own controls (its edit box, its trash) does not reveal.
+							const target = event.target as HTMLElement | null;
+							if (target?.closest("button, input, textarea, [contenteditable='true'], [role='textbox']") !== null) return;
+							onReveal();
+						}
+			}
+			role={onReveal === undefined ? undefined : "button"}
+			tabIndex={onReveal === undefined ? undefined : 0}
+			onKeyDown={
+				onReveal === undefined
+					? undefined
+					: (event) => {
+							if (event.key === "Enter" && event.target === event.currentTarget) onReveal();
+						}
+			}
+		>
+			<RemarkMark comment={comment} />
+			<AnnotationCard
+				annotation={annotationOf(comment)}
+				onDelete={frozen ? undefined : onRemove}
+				onEdit={
+					frozen
+						? undefined
+						: (updates) => {
+								if (updates.text !== undefined) onSaveEdit(updates.text);
+							}
+				}
+			/>
+			{lost === true ? (
+				<span className={remarkStyles.lost} data-toaster-plannotator-lost="">
+					{t("cannotShow")}
+				</span>
+			) : null}
+		</div>
+	);
+}
+
+/**
+ * A target's annotations not sent yet, in a panel: each drawn by `RemarkCard` (its colour mark, Plannotator's
+ * `AnnotationCard`, edit in place, delete), then the `SendDecision` when `onSend`/`onClear` are given (absent: the
+ * Annotations panel sends). While a send is out the list is frozen. `editing` is the index being edited (or
+ * `undefined`). `onReveal(index)` asks to show the annotation's words where they are; `lost` holds the indices whose
+ * words could not be found.
+ */
 export function CommentPanel({
 	drafts,
 	editing,
@@ -593,20 +728,26 @@ export function CommentPanel({
 	onSend,
 	sending,
 	error,
-	allowNote = false,
+	onReveal,
+	lost,
+	activeId,
 }: {
 	readonly drafts: DraftComments;
 	readonly editing: number | undefined;
 	readonly onEdit: (index: number | undefined) => void;
 	readonly onSaveEdit: (index: number, text: string) => void;
 	readonly onRemove: (index: number) => void;
-	/** Drops this row's comments (`undefined`: no send control here — the Remarks panel's global one sends). */
+	/** Drops this target's annotations (`undefined`: no send control here — the Annotations panel's global one sends). */
 	readonly onClear?: (() => void) | undefined;
 	readonly onSend?: ((note?: string) => void) | undefined;
 	readonly sending: boolean;
 	readonly error: string | undefined;
-	/** Whether "Send with a note…" is offered (see `SendDecision`). */
-	readonly allowNote?: boolean;
+	/** Reveals an annotation's words where they are shown (`undefined`: not offered). */
+	readonly onReveal?: ((index: number) => void) | undefined;
+	/** The indices whose words could not be found (the panel says so on them). */
+	readonly lost?: ReadonlySet<number> | undefined;
+	/** The annotation being looked at (its id), marked in the panel. */
+	readonly activeId?: string | undefined;
 }) {
 	const { t } = useMessages(messages);
 	const scope = usePlannotatorScope();
@@ -628,25 +769,26 @@ export function CommentPanel({
 			}}
 		>
 			<span className="text-[12px] text-muted-foreground">
-				{t("commentsTitle")} · {drafts.comments.length}
+				{t("annotationsTitle")} · {drafts.comments.length}
 			</span>
 			<div data-toaster-plannotator-cards="" style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
 				{drafts.comments.map((comment, index) => (
-					<div data-toaster-plannotator-draft={index} key={`${index}:${comment.quote}`}>
-						<AnnotationCard
-							annotation={annotationOf(comment, index)}
-							onDelete={frozen ? undefined : () => onRemove(index)}
-							onEdit={frozen ? undefined : (updates) => {
-								if (updates.text !== undefined) onSaveEdit(index, updates.text);
-							}}
-						/>
-					</div>
+					<RemarkCard
+						active={activeId === comment.id}
+						comment={comment}
+						frozen={frozen}
+						index={index}
+						key={comment.id}
+						lost={lost?.has(index)}
+						onRemove={() => onRemove(index)}
+						onReveal={onReveal === undefined ? undefined : () => onReveal(index)}
+						onSaveEdit={(text) => onSaveEdit(index, text)}
+					/>
 				))}
 			</div>
 			{onSend === undefined || onClear === undefined ? null : (
 				<div style={{ display: "flex", justifyContent: "flex-end" }}>
 					<SendDecision
-						allowNote={allowNote}
 						busy={frozen}
 						count={drafts.comments.length}
 						error={error}
@@ -704,17 +846,21 @@ function usePlannotatorHtmlTheme(scope: string): void {
 	}, [scope]);
 }
 
-/** A draft comment as a Plannotator `Annotation` (the card's own edit box and delete button act on it). */
-function annotationOf(comment: DraftComment, index: number): Annotation {
+/** A draft as a Plannotator `Annotation` (the card's own edit box and delete button act on it): its own id, the words
+ *  it quotes (`originalText`), its comment (`text`), whether a quick label wrote it (`isQuickLabel`, its note as
+ *  `quickLabelTip`), and when it was written. */
+export function annotationOf(comment: DraftComment): Annotation {
 	return {
-		id: `draft-${index}`,
+		id: comment.id,
 		blockId: "",
 		startOffset: 0,
 		endOffset: 0,
 		type: AnnotationType.COMMENT,
 		text: comment.text,
-		originalText: comment.quote,
-		createdA: 0,
+		originalText: quoteOf(comment),
+		createdA: comment.createdA ?? 0,
+		...(comment.isQuickLabel === undefined ? {} : { isQuickLabel: comment.isQuickLabel }),
+		...(comment.quickLabelTip === undefined ? {} : { quickLabelTip: comment.quickLabelTip }),
 	};
 }
 
@@ -722,7 +868,10 @@ function annotationOf(comment: DraftComment, index: number): Annotation {
  *  without it when it was removed; `null` once none is left. */
 export function withComment(drafts: DraftComments | null, index: number, text: string | undefined): DraftComments | null {
 	const comments = drafts?.comments ?? [];
-	const next = text === undefined ? comments.filter((_, at) => at !== index) : comments.map((c, at) => (at === index ? { ...c, text } : c));
+	const next =
+		text === undefined
+			? comments.filter((_, at) => at !== index)
+			: comments.map((c, at) => (at === index ? { ...c, text } : c));
 	return draftsOf(next);
 }
 
@@ -730,24 +879,35 @@ export function withComment(drafts: DraftComments | null, index: number, text: s
 export type { DraftComment };
 
 /**
- * The side Remarks panel (`RemarksPane`): every row's comments not sent yet, one group per row (its kind as the
- * heading), each group a `CommentPanel` (edit, delete), and at the foot one global `SendDecision` (`allowNote`) that
- * sends every group's comments in one message, with the optional final note.
+ * The side Annotations panel (`AnnotationsPane`): every target's annotations not sent yet, one group per target (a
+ * heading: a transcript row's kind, a file's name, a change's path and lines), each group a `CommentPanel` (edit,
+ * delete, reveal), and at the foot one global `SendDecision` that sends every group's annotations in one message, with
+ * the optional final note. Clicking an annotation asks to reveal its words (`onReveal`); the annotations whose words
+ * could not be found (`lost`) say so on their own card.
  */
-export function RemarksSide({
+export function AnnotationsSide({
 	record,
 	onChange,
 	onSendAll,
 	onClearAll,
+	onReveal,
+	lost,
+	activeId,
 	sending,
 	error,
 }: {
 	readonly record: DraftRecord;
 	readonly onChange: (key: string, next: (now: DraftComments | null) => DraftComments | null) => void;
-	/** Sends every row's comments in one message, with the final note when one was written ("Send with a note"). */
+	/** Sends every target's annotations in one message, with the final note when one was written ("Send with a note"). */
 	readonly onSendAll: (note?: string) => void;
-	/** Drops every row's comments (after the control's confirm). */
+	/** Drops every target's annotations (after the control's confirm). */
 	readonly onClearAll: () => void;
+	/** Reveals an annotation's words where they are shown: the target's key and the annotation's id. */
+	readonly onReveal: (key: string, id: string) => void;
+	/** The annotation ids (by target key) whose words could not be found. */
+	readonly lost: ReadonlyMap<string, ReadonlySet<string>>;
+	/** The annotation being looked at (its id), marked in the panel. */
+	readonly activeId: string | undefined;
 	readonly sending: boolean;
 	readonly error: string | undefined;
 }) {
@@ -755,7 +915,7 @@ export function RemarksSide({
 	const scope = usePlannotatorScope();
 	const [editing, setEditing] = useState<{ readonly key: string; readonly index: number } | undefined>();
 	const keys = Object.keys(record);
-	// The rows in the order they were first annotated (the record's keys).
+	// The targets in the order they were first annotated (the record's keys).
 	const count = keys.reduce((sum, key) => sum + record[key]!.comments.length, 0);
 	return (
 		<div
@@ -773,19 +933,32 @@ export function RemarksSide({
 			}}
 		>
 			<span className="text-[12px] text-muted-foreground">
-				{t("commentsTitle")} · {count}
+				{t("annotationsTitle")} · {count}
 			</span>
 			{count === 0 ? <span className="text-[13px] text-muted-foreground">{t("sideEmpty")}</span> : null}
 			{keys.map((key) => {
 				const drafts = record[key]!;
-				const kind = kindOfKey(key);
+				const kind = targetKindOfKey(key);
+				const lostHere = lost.get(key);
+				const lostIndices = new Set<number>();
+				if (lostHere !== undefined) {
+					drafts.comments.forEach((comment, index) => {
+						if (lostHere.has(comment.id)) lostIndices.add(index);
+					});
+				}
 				return (
-					<div data-toaster-plannotator-side-group={key} key={key}>
-						<span className="mb-1 block text-[12px] font-medium text-muted-foreground">{kindLabel(t, kind)}</span>
+					<div className={remarkStyles.group} data-toaster-plannotator-side-group={key} data-kind={kind} key={key}>
+						<GroupTitle groupKey={key} t={t} />
 						<CommentPanel
+							activeId={activeId}
 							drafts={drafts}
 							editing={editing?.key === key ? editing.index : undefined}
+							lost={lostIndices.size === 0 ? undefined : lostIndices}
 							onEdit={(index) => setEditing(index === undefined ? undefined : { key, index })}
+							onReveal={(index) => {
+								const comment = drafts.comments[index];
+								if (comment !== undefined) onReveal(key, comment.id);
+							}}
 							onSaveEdit={(index, text) => {
 								onChange(key, (now) => withComment(now, index, text));
 								setEditing(undefined);
@@ -803,7 +976,6 @@ export function RemarksSide({
 			{count === 0 ? null : (
 				<div style={{ display: "flex", flexDirection: "column", width: "100%", position: "sticky", bottom: 0 }}>
 					<SendDecision
-						allowNote
 						busy={sending}
 						count={count}
 						error={error}
@@ -814,4 +986,42 @@ export function RemarksSide({
 			)}
 		</div>
 	);
+}
+
+/** A group's heading in the Annotations panel: a transcript row's kind (its word, `kindLabel`), a file's name (its
+ *  path as a tooltip), a change's path and lines. */
+function GroupTitle({ groupKey, t }: { readonly groupKey: string; readonly t: (key: "targetAnswer" | "targetUser" | "targetThinking" | "targetCall" | "targetResult" | "targetEntry" | "targetActivity") => string }) {
+	const kind = targetKindOfKey(groupKey);
+	if (kind === "file") {
+		const path = groupKey.slice("file:".length);
+		const name = path.split("/").pop() ?? path;
+		return (
+			<span className={remarkStyles.groupTitle} title={path}>
+				{name}
+			</span>
+		);
+	}
+	if (kind === "change") {
+		const title = changeTitle(groupKey);
+		return (
+			<span className={remarkStyles.groupTitle} title={title.detail}>
+				{title.title}
+			</span>
+		);
+	}
+	return <span className={remarkStyles.groupTitle}>{kindLabel(t, kindOfKey(groupKey))}</span>;
+}
+
+/** A change key's heading: its file's path and the side and lines it annotates. */
+function changeTitle(key: string): { readonly title: string; readonly detail: string } {
+	const rest = key.slice("change:".length);
+	const lastDash = rest.lastIndexOf("-");
+	const lastColon = lastDash >= 0 ? rest.lastIndexOf(":", lastDash) : -1;
+	const beforeSide = lastColon >= 0 ? rest.lastIndexOf(":", lastColon - 1) : -1;
+	if (beforeSide < 0) return { title: rest, detail: rest };
+	const path = rest.slice(0, beforeSide);
+	const side = rest.slice(beforeSide + 1, lastColon);
+	const from = rest.slice(lastColon + 1, lastDash);
+	const to = rest.slice(lastDash + 1);
+	return { title: `${path} · ${side} lines ${from === to ? from : `${from}–${to}`}`, detail: path };
 }

@@ -14,6 +14,9 @@ import {
 import { useState } from "react";
 import { messages } from "./messages.ts";
 import {
+	COLOUR_KEYS,
+	type ColourKey,
+	colourOf,
 	DEFAULT_QUICK_RESPONSES,
 	type QuickResponse,
 	QuickResponses,
@@ -31,6 +34,20 @@ export function themeLabel(id: string): string {
 		.join(" ");
 }
 
+/** Each colour's swatch: Plannotator's own label colour (`LABEL_COLOR_MAP`'s `bg`), the chip the toolbar draws it in. */
+const LABEL_BG: { readonly [colour in ColourKey]: string } = {
+	blue: "rgba(59,130,246,0.55)",
+	red: "rgba(239,68,68,0.55)",
+	orange: "rgba(249,115,22,0.55)",
+	yellow: "rgba(234,179,8,0.55)",
+	purple: "rgba(147,51,234,0.55)",
+	teal: "rgba(20,184,166,0.55)",
+	pink: "rgba(236,72,153,0.55)",
+	green: "rgba(34,197,94,0.55)",
+	cyan: "rgba(8,145,178,0.55)",
+	amber: "rgba(180,83,9,0.55)",
+};
+
 /** The remark cards' theme, a choice row: a pick is saved at once, a refusal under it. */
 export function ThemePicker(named: PreferenceControlProps) {
 	const [theme, set] = usePreference(RemarkTheme);
@@ -45,11 +62,16 @@ export function ThemePicker(named: PreferenceControlProps) {
 	);
 }
 
-/** A row being edited: its emoji, word and note as typed (empty note: none). */
-type DraftRow = { readonly emoji: string; readonly text: string; readonly tip: string };
+/** A row being edited: its emoji, word, note as typed (empty note: none) and its colour. */
+type DraftRow = { readonly emoji: string; readonly text: string; readonly tip: string; readonly color: ColourKey };
 
 function draftsOf(responses: readonly QuickResponse[]): DraftRow[] {
-	return responses.map(({ emoji, text, tip }) => ({ emoji, text, tip: tip ?? "" }));
+	return responses.map((response, at) => ({
+		emoji: response.emoji,
+		text: response.text,
+		tip: response.tip ?? "",
+		color: colourOf(response, at),
+	}));
 }
 
 function responsesOf(rows: readonly DraftRow[]): QuickResponse[] {
@@ -57,7 +79,12 @@ function responsesOf(rows: readonly DraftRow[]): QuickResponse[] {
 		.filter((row) => row.text.trim() !== "")
 		.map((row) => {
 			const tip = row.tip.trim();
-			return { emoji: row.emoji.trim() === "" ? "💬" : row.emoji.trim(), text: row.text.trim(), ...(tip === "" ? {} : { tip }) };
+			return {
+				emoji: row.emoji.trim() === "" ? "💬" : row.emoji.trim(),
+				text: row.text.trim(),
+				color: row.color,
+				...(tip === "" ? {} : { tip }),
+			};
 		});
 }
 
@@ -95,7 +122,7 @@ export function QuickResponsesSection(_props: PreferenceSectionProps) {
 					<li
 						data-toaster-plannotator-quick-response-row={index}
 						key={index}
-						style={{ display: "grid", gridTemplateColumns: "4rem 1fr auto", gap: "8px", alignItems: "start" }}
+						style={{ display: "grid", gridTemplateColumns: "4rem 1fr auto auto", gap: "8px", alignItems: "start" }}
 					>
 						<Input
 							aria-label={t("quickEmoji")}
@@ -117,6 +144,33 @@ export function QuickResponsesSection(_props: PreferenceSectionProps) {
 								placeholder={t("quickTip")}
 								value={row.tip}
 							/>
+						</div>
+						<div
+							aria-label={t("quickColour")}
+							data-toaster-plannotator-quick-colour={index}
+							role="radiogroup"
+							style={{ display: "flex", flexWrap: "wrap", gap: "4px", maxWidth: "7rem" }}
+						>
+							{COLOUR_KEYS.map((colour) => (
+								<button
+									aria-checked={row.color === colour}
+									aria-label={colour}
+									data-toaster-plannotator-quick-colour-pick={colour}
+									key={colour}
+									onClick={() => change(index, { color: colour })}
+									role="radio"
+									style={{
+										width: "18px",
+										height: "18px",
+										borderRadius: "999px",
+										border: row.color === colour ? "2px solid var(--semantic-color-text-primary, currentColor)" : "1px solid var(--semantic-color-border-primary)",
+										background: LABEL_BG[colour],
+										cursor: "pointer",
+										padding: 0,
+									}}
+									type="button"
+								/>
+							))}
 						</div>
 						<Tooltip.Root>
 							<Tooltip.Trigger
@@ -146,7 +200,7 @@ export function QuickResponsesSection(_props: PreferenceSectionProps) {
 					data-toaster-plannotator-quick-add=""
 					density="compact"
 					hierarchy="secondary"
-					onClick={() => setRows((now) => [...now, { emoji: "💬", text: "", tip: "" }])}
+					onClick={() => setRows((now) => [...now, { emoji: "💬", text: "", tip: "", color: "blue" }])}
 				>
 					{t("quickAdd")}
 				</Button>

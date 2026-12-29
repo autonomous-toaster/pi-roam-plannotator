@@ -3,11 +3,12 @@
 	"name": "toaster.plannotator",
 	"version": "0.1.0",
 	"title": "Plannotator",
-	"description": "Select text in a session's answers (or a document's text) and send comments on it to the session's agent, in place, the Plannotator way.",
+	"description": "Select text in a session's answers, files and changes and send annotations on it to the session's agent, in place, the Plannotator way.",
 	"icon": "edit",
 	"requires": [
 		"pi.transcript",
 		"pi.sessions",
-		"pi.markdown-documents"
+		"pi.markdown-documents",
+		"pi.files"
 	]
 }

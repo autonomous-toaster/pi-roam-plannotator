@@ -13,7 +13,8 @@
 		"@earendil-works/pi-roam": "1.11.0"
 	},
 	"scripts": {
-		"check": "tsc -p ."
+		"check": "tsc -p .",
+		"test": "node --experimental-strip-types --test test/*.test.ts"
 	},
 	"dependencies": {
 		"@plannotator/ui": "0.71.4",

@@ -78,7 +78,9 @@ async function sent(
 				targetKind: row.targetKind,
 				answerKey: row.answerKey,
 				answerAt: row.answerAt,
-				comments: row.comments.map(({ quote, text }) => ({ quote, text })),
+				...(row.file === undefined ? {} : { file: { path: row.file.path } }),
+				...(row.change === undefined ? {} : { change: { ...row.change } }),
+				comments: row.comments.map(({ quote, text, label }) => ({ quote, text, ...(label === undefined ? {} : { label }) })),
 			})),
 			...(note === undefined || note.trim() === "" ? {} : { note: note.trim() }),
 		};
@@ -148,11 +150,18 @@ function commentsText(data: AnswerCommentsData): string {
 	let n = 0;
 	const sections = rows.map((row, at) => {
 		const kind = row.targetKind ?? "answer";
-		const name = row.answerAt === "" ? kind : `${kind} (${row.answerAt})`;
-		const comments = (row.comments ?? []).map(({ quote, text }) => {
+		const comments = (row.comments ?? []).map(({ quote, text, label }) => {
 			n += 1;
-			return `### ${n}. Feedback on: "${quote}"\n> ${text.replace(/\r?\n/g, "\n> ")}\n`;
+			const named = label === undefined ? "" : ` (${label})`;
+			return `### ${n}. Feedback on: "${quote}"${named}\n> ${text.replace(/\r?\n/g, "\n> ")}\n`;
 		});
+		if (kind === "file" && row.file !== undefined) return `## File — ${row.file.path}\n\n${comments.join("\n")}`;
+		if (kind === "change" && row.change !== undefined) {
+			const { path, side, from, to } = row.change;
+			const lines = from === to ? `line ${from}` : `lines ${from}–${to}`;
+			return `## Message ${at + 1} — ${path} (${side} ${lines})\n\n${comments.join("\n")}`;
+		}
+		const name = row.answerAt === "" ? kind : `${kind} (${row.answerAt})`;
 		return `## Message ${at + 1} — ${name}\n\n${comments.join("\n")}`;
 	});
 	const note = data.note === undefined ? "" : `\n### Final note\n> ${data.note.replace(/\r?\n/g, "\n> ")}\n`;

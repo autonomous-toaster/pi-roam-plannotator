@@ -1,0 +1,157 @@
+/* The Plannotator plugin's own looks: the highlights its annotations paint over the page (CSS Custom Highlights,
+   `::highlight(…)`, one per colour, plus the reserved one of the annotation being looked at) and the colour accent on
+   a remark's card. Colours are Plannotator's label colours (`LABEL_COLOR_MAP`: a 15% tint over the surface); the text
+   colour stays the theme's (`inherit`) so a highlight never makes words unreadable, in light or dark. */
+
+:global(::highlight(toaster-plannotator-blue)) {
+	background-color: rgba(59, 130, 246, 0.3);
+}
+:global(::highlight(toaster-plannotator-red)) {
+	background-color: rgba(239, 68, 68, 0.3);
+}
+:global(::highlight(toaster-plannotator-orange)) {
+	background-color: rgba(249, 115, 22, 0.3);
+}
+:global(::highlight(toaster-plannotator-yellow)) {
+	background-color: rgba(234, 179, 8, 0.32);
+}
+:global(::highlight(toaster-plannotator-purple)) {
+	background-color: rgba(147, 51, 234, 0.3);
+}
+:global(::highlight(toaster-plannotator-teal)) {
+	background-color: rgba(20, 184, 166, 0.3);
+}
+:global(::highlight(toaster-plannotator-pink)) {
+	background-color: rgba(236, 72, 153, 0.3);
+}
+:global(::highlight(toaster-plannotator-green)) {
+	background-color: rgba(34, 197, 94, 0.3);
+}
+:global(::highlight(toaster-plannotator-cyan)) {
+	background-color: rgba(8, 145, 178, 0.3);
+}
+:global(::highlight(toaster-plannotator-amber)) {
+	background-color: rgba(180, 83, 9, 0.3);
+}
+:global(::highlight(toaster-plannotator-neutral)) {
+	background-color: rgba(120, 120, 120, 0.28);
+}
+
+/* The annotation being looked at: the same words again, in a stronger mark that reads apart from any colour. */
+:global(::highlight(toaster-plannotator-current)) {
+	background-color: rgba(59, 130, 246, 0.45);
+	text-decoration-line: underline;
+	text-decoration-style: solid;
+	text-decoration-color: currentColor;
+	text-decoration-thickness: 2px;
+}
+
+/* A remark's wrapper in a panel: its colour as the card's accent (the label row in its colour). */
+.remark {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	min-width: 0;
+}
+
+.remark[data-color="blue"] .label {
+	color: #60a5fa;
+}
+@media (prefers-color-scheme: light) {
+	.remark[data-color="blue"] .label {
+		color: #2563eb;
+	}
+	.remark[data-color="red"] .label {
+		color: #dc2626;
+	}
+	.remark[data-color="orange"] .label {
+		color: #ea580c;
+	}
+	.remark[data-color="yellow"] .label {
+		color: #ca8a04;
+	}
+	.remark[data-color="purple"] .label {
+		color: #9333ea;
+	}
+	.remark[data-color="teal"] .label {
+		color: #0d9488;
+	}
+	.remark[data-color="pink"] .label {
+		color: #db2777;
+	}
+	.remark[data-color="green"] .label {
+		color: #16a34a;
+	}
+	.remark[data-color="cyan"] .label {
+		color: #0891b2;
+	}
+	.remark[data-color="amber"] .label {
+		color: #b45309;
+	}
+}
+.remark[data-color="red"] .label {
+	color: #f87171;
+}
+.remark[data-color="orange"] .label {
+	color: #fb923c;
+}
+.remark[data-color="yellow"] .label {
+	color: #facc15;
+}
+.remark[data-color="purple"] .label {
+	color: #a78bfa;
+}
+.remark[data-color="teal"] .label {
+	color: #2dd4bf;
+}
+.remark[data-color="pink"] .label {
+	color: #f472b6;
+}
+.remark[data-color="green"] .label {
+	color: #4ade80;
+}
+.remark[data-color="cyan"] .label {
+	color: #22d3ee;
+}
+.remark[data-color="amber"] .label {
+	color: #fbbf24;
+}
+
+.label {
+	display: inline-flex;
+	gap: 4px;
+	align-items: center;
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1.4;
+}
+
+/* The panel's groups: one heading per annotated target (row kind, file name, change path and lines). */
+.group {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.groupTitle {
+	display: block;
+	margin-bottom: 4px;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--semantic-color-text-secondary);
+	overflow-wrap: anywhere;
+}
+
+/* The reveal's "these words cannot be shown" note beside an annotation. */
+.lost {
+	font-size: 12px;
+	color: var(--semantic-color-text-secondary);
+	font-style: italic;
+}
+
+/* The file viewer's text: selectable (the page turns selection off by default; this content opts in, as the reset
+   asks: both properties, since Safari reads only the prefixed one). */
+.fileText {
+	-webkit-user-select: text;
+	user-select: text;
+}

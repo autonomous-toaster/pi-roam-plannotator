@@ -9,7 +9,7 @@
 // not change once committed, so the quote is the words the page read; the key names the row (the answer's key for an
 // answer, `kind:hash` of the row's text otherwise).
 
-import { arr, method, obj, opt, type Static, str, Server } from "@earendil-works/pi-roam/v1";
+import { arr, int, method, obj, oneOf, opt, type Static, str, Server } from "@earendil-works/pi-roam/v1";
 import { plannotatorPlugin } from "./plugin.ts";
 
 /** The longest comment, in Unicode code points (as the schema counts them). */
@@ -28,10 +28,29 @@ export const QUOTE_MAX = 2_000;
 export const AnswerComment = obj({
 	quote: str({ min: 1, max: QUOTE_MAX }),
 	text: str({ min: 1, max: COMMENT_MAX }),
+	/** The quick label that wrote it (its word), when one did: the agent reads which label it was. */
+	label: opt(str({ min: 1, max: 120 })),
 });
 
 /** A person's comment on an answer (see `AnswerComment`). */
 export type AnswerComment = Static<typeof AnswerComment>;
+
+/** A file a remark is on: its full path. */
+export const FileTarget = obj({ path: str({ min: 1, max: 4096 }) });
+
+/** A file a remark is on (see `FileTarget`). */
+export type FileTarget = Static<typeof FileTarget>;
+
+/** A changed file's lines a remark is on: the file (relative to the repository), the side of the diff and the lines. */
+export const ChangeTarget = obj({
+	path: str({ min: 1, max: 4096 }),
+	side: oneOf("old", "new"),
+	from: int({ min: 1 }),
+	to: int({ min: 1 }),
+});
+
+/** A changed file's lines a remark is on (see `ChangeTarget`). */
+export type ChangeTarget = Static<typeof ChangeTarget>;
 
 /** One row of the transcript a send carries comments on: its kind, its key and what names it, and the comments. */
 export const SendRow = obj({
@@ -41,6 +60,10 @@ export const SendRow = obj({
 	answerKey: str({ min: 1, max: 200 }),
 	/** What names the row in the session's words (an answer's time, a tool's name), shown to the model. */
 	answerAt: str({ max: 120 }),
+	/** A file the remarks are on (when `targetKind` is "file"): its full path. */
+	file: opt(FileTarget),
+	/** A change's lines the remarks are on (when `targetKind` is "change"): its file, side and line range. */
+	change: opt(ChangeTarget),
 	comments: arr(AnswerComment, { min: 1, max: COMMENTS_MAX }),
 });
 
@@ -94,6 +117,8 @@ export type CommentRow = {
 	readonly targetKind?: string;
 	readonly answerKey: string;
 	readonly answerAt: string;
+	readonly file?: FileTarget;
+	readonly change?: ChangeTarget;
 	readonly comments: AnswerComment[];
 };
 
