@@ -1,6 +1,6 @@
 // The Plannotator plugin's page side: an `AnswerFoot` replacement that keeps the built-in foot (Copy, Quote, time) and
-// adds the comments of that answer under it (a stacked panel, in flow), the page's one annotation layer (a floating
-// Comment pill / comment card on a selection anywhere a transcript row shows), the Remarks side panel (a side entry of
+// adds the comments of that answer under it (a stacked panel, in flow), the page's one annotation layer (Plannotator's
+// toolbar / comment card on a selection anywhere a transcript row shows), the Remarks side panel (a side entry of
 // `SessionParts`, opened by a button in the session header), and the entry renderer for the `AnswerComments` entry the
 // transcript shows after a Send.
 //
@@ -230,8 +230,8 @@ function newRequestId(): string {
 	return crypto.randomUUID();
 }
 
-/** The Remarks side panel (`RemarksPane`): every row's comments not sent yet, one group per row, each editable,
- *  deletable and sendable, with Send all at the top. */
+/** The Remarks side panel (`RemarksPane`): every row's comments not sent yet, one group per row, each editable and
+ *  deletable, with one global send (and optional final note) at the foot. */
 function RemarksView({ session }: SidePartProps<undefined>) {
 	const [record, setRecord] = useDrafts();
 	const sender = useSender(session);

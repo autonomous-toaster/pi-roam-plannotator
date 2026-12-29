@@ -2,8 +2,8 @@
 // calls `AnnotateSend.send` as the person's signed-in link: who sent them is the call's principal, never anything the
 // request says. The server places them as an input of the plugin's own entry kind (`AnswerComments`) through the
 // sessions plugin's `SessionControl`, authored by that person, exactly as a document's comments
-// (`pi.markdown-documents`) or a widget's send (`pi.html-widgets`) are. The model reads the person's sender block,
-// then the comments in an `answer-comments` element naming the answer.
+// (`pi.markdown-documents`) or a widget's send (`pi.html-widgets`) are. The model reads the person's sender block, then
+// the comments in the annotate-last text `commentsText` builds (`annotateMessageFeedback` + `# Message Annotations`).
 //
 // Not a thing: an answer has no object of its own in the things layer (it is an entry of the session's transcript). So
 // `AnnotateSend` is a remote served on the server's host, holding only the host (`ServerRuntime.host`), and the session

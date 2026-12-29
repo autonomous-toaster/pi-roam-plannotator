@@ -17,6 +17,6 @@
 	},
 	"dependencies": {
 		"@plannotator/ui": "0.71.4",
-		"@plannotator/core": "0.25.44"
+		"@plannotator/core": "0.25.43"
 	}
 }

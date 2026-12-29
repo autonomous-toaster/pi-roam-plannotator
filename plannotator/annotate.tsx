@@ -381,8 +381,9 @@ export function CommentCard({
  * confirm: "Discard & finish", then drops them).
  *
  * Plannotator's `DecisionControl` component itself cannot be bundled (it imports `@base-ui/react/dialog`, which a Pi
- * Roam plugin may not), so this draws the same two-segment pill with Pi's own pieces (Elanor's Button, a caret menu,
- * the note field) and takes the words and layout from the spec.
+ * Roam plugin may not), so this draws the same two-segment pill with Plannotator's own `Button`
+ * (`@plannotator/ui/components/ui/button`), an Elanor `Menu` for the caret and a textarea for the note, and takes the
+ * words and items from the spec. `allowNote` offers "Send with a note…" (the Remarks panel's global send only).
  */
 export function SendDecision({
 	count,
@@ -578,9 +579,9 @@ export function SendDecision({
 }
 
 /**
- * The row's comments not sent yet, in a panel: each with its quoted words, its text, and Edit and Delete (an edit
- * swaps the row for a field); then Clear all and Send to Pi. While a send is out the list is frozen. `editing` is the
- * index being edited (or `undefined`).
+ * A row's comments not sent yet, in a panel: each drawn by Plannotator's `AnnotationCard` (its pencil edits it in
+ * place, its trash deletes it), then the `SendDecision` when `onSend`/`onClear` are given (absent: the Remarks panel
+ * sends). While a send is out the list is frozen. `editing` is the index being edited (or `undefined`).
  */
 export function CommentPanel({
 	drafts,
@@ -730,7 +731,8 @@ export type { DraftComment };
 
 /**
  * The side Remarks panel (`RemarksPane`): every row's comments not sent yet, one group per row (its kind as the
- * heading), each group a `CommentPanel` (edit, delete, clear, send), and a "Send all" that sends every group in turn.
+ * heading), each group a `CommentPanel` (edit, delete), and at the foot one global `SendDecision` (`allowNote`) that
+ * sends every group's comments in one message, with the optional final note.
  */
 export function RemarksSide({
 	record,
