@@ -12,14 +12,14 @@ Today the panel's only control is one global Send Feedback, and each context gro
 
 ## What Changes
 
-- **The Annotations panel gains a send per context.** Each group in the panel (one per target: a transcript row's
-  kind, a file, a change) carries its own split pill — Send Feedback, with the same caret (Send with a note… /
-  Done, discard N…) — that sends *that context's* annotations only. The foot's global Send Feedback stays and sends
-  **every** context's annotations in one message.
-- **The "context" is the group as the panel already groups them:** a transcript row is the conversation context (its
-  heading is the row's kind), a file is the file context, a change is the change context. Where several rows/files/
-  changes of one kind are grouped apart, each group is its own send target (they already are separate groups by key); a
-  per-context send sends that group's annotations.
+- **The Annotations panel gains a send per context.** A context is where the annotations were made: **the conversation**
+  (every annotation on any transcript row, whichever answer, message, thought or call), **a file** (a file's path),
+  or **a change** (a change's lines). Each context carries its own split pill — Send Feedback, with the same caret
+  (Send with a note… / Done, discard N…) — that sends *that context's* annotations only: the conversation's send
+  carries every transcript row's annotations in one message; a file's send carries that file's annotations; a change's
+  its lines'. The foot's global Send Feedback stays and sends **every** context's annotations in one message.
+- **The panel lists annotations grouped by context:** the conversation's as one group (its rows listed inside, each
+  under its heading), each file as its own group, each change as its own group; the per-context pill is the group's.
 - **Every send takes an optional extra note:** the per-context send's caret offers "Send with a note…" (the final note
   of that message) and "Done, discard N…" (drops only that context's annotations), exactly like the global one. The
   note stays the message's final note (last, after the remarks), never a remark.
