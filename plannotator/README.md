@@ -1,8 +1,29 @@
 # Plannotator
 
-The `toaster.plannotator` plugin: select text anywhere a session's transcript shows (an answer, a message, the
-thinking, a tool call, a result, an entry), comment on it with Plannotator's own UI, and send the remarks to the
-session's agent — in place, the `plannotator annotate-last` experience, no browser tab or Plannotator process.
+The `toaster.plannotator` plugin: select text in a session's transcript (an answer, a message, the thinking, a tool
+call, a result, an entry), in a file shown by the plugin's viewer, or on the lines of a change's diff, annotate it
+with Plannotator's own UI, and send the annotations to the session's agent — in place, the `plannotator
+annotate-last` experience, no browser tab or Plannotator process.
+
+![An annotated answer: coloured highlights on the selected words and the Annotations panel below it](docs/annotated-answer.png)
+
+## Screenshots
+
+Taken on a dummy conversation (one short answer about small functions) and a sample Markdown file, in Pi Roam's
+default light theme.
+
+| | |
+| --- | --- |
+| ![Selecting text shows the toolbar](docs/selection-toolbar.png) | Selecting a phrase opens Plannotator's toolbar: Copy, Comment, ⚡ Quick label, 👍 Looks good. |
+| ![Highlights and the stacked panel under the answer](docs/annotated-answer.png) | Unsent annotations are highlighted in the quick label's colour (👍 green, 🧪 blue, a comment neutral); each is listed under the answer and in the side panel. |
+| ![The Annotations side panel](docs/annotations-panel.png) | The **Annotations** panel (the session's "Add a view" → Annotations) lists every unsent annotation, grouped by what it is on. |
+| ![Clicking an annotation reveals its words](docs/annotations-panel-reveal.png) | Clicking an annotation reveals its words: the conversation scrolls to them and they carry the reserved mark apart from the colour highlight. |
+| ![The Plannotate file viewer](docs/plannotate-viewer.png) | The **Plannotate** viewer in the File pane: a Markdown file rendered and selectable. |
+| ![Selecting in the file viewer](docs/plannotate-viewer-toolbar.png) | Selecting text in the viewer opens the same toolbar. |
+| ![An annotated file](docs/plannotate-viewer-annotated.png) | A quick label on the file: the words are highlighted in its colour and listed above the text. |
+
+Regenerate them with a headless Chrome against a running Pi (the session and the Markdown file are a scratch session's);
+the screenshots live in `docs/`.
 
 ## What it does
 
@@ -50,7 +71,7 @@ pill from the spec with Plannotator's `Button`), `@plannotator/ui/configure` (dy
 ## Files
 
 - `plugin.json`, `plugin.ts`, `web-plugin.ts` — the manifest (`toaster.plannotator`, requires `pi.transcript`,
-  `pi.sessions`, `pi.markdown-documents`) and the name makers.
+  `pi.sessions`, `pi.markdown-documents`, `pi.files`) and the name makers.
 - `contract.ts` — `AnswerComment`, `SendRow`, `SendArgs`, `AnswerCommentsData`, the `AnswerComments` entry
   (`toaster.plannotator.comments`), the `AnnotateSend` remote (`toaster.plannotator.send`).
 - `server.ts` — `AnnotateSend.send`: a person with `send` access to the session's agent; places the entry via
@@ -67,10 +88,12 @@ pill from the spec with Plannotator's `Button`), `@plannotator/ui/configure` (dy
 - `diff.ts` — the diff reader (`readDiffSelection`, `diffLines`, `changeRange`, `changeMarks`).
 - `viewer.tsx` — the **Plannotate** file viewer (`PlannotateFile`, `fileViewer`).
 - `remark.module.css` — the `::highlight` rules, the remark colour accent, the panel's groups.
-- `drafts.ts` — `CommentDrafts`: one stored page slot (`toaster.plannotator.drafts`, record by row key, `evict: "last"`).
+- `drafts.ts` — `CommentDrafts`: one stored page slot (`toaster.plannotator.drafts`, record by target key:
+  `a:<time>` an answer, `<kind>:<row key>` another row, `file:<path>`, `change:<path>:<side>:<from>-<to>`;
+  `evict: "last"`), and `remarkOf` (a remark's id, label, colour and anchor).
 - `web.tsx`, `contract.web.ts` — the page facet: `AnswerFoot` replacement (`AnnotatedFoot`, `AnswerPanel`, the one
-  `Layer` drawing the toolbar/card), `RemarksPane` + header `RemarksButton`, the entry renderer `AnswerCommentsBody`,
-  the `AnnotateSend` calls, the settings contributions.
+  `Layer` drawing the toolbar/card and the highlights), `AnnotationsPane` + header `AnnotationsButton`, the entry
+  renderer `AnswerCommentsBody`, the `AnnotateSend` calls, the `fileViewer` contribution, the settings contributions.
 - `messages.ts` — the plugin's texts.
 
 `tsc -p .`, `pi-roam plugin check .` and `npm test` (the pure helpers: quote finding, colours, target keys) pass. `node_modules` is a real install (`@earendil-works/pi-roam` 1.11.0 is a
@@ -79,6 +102,11 @@ devDependency for types).
 ## Known limits / next
 
 - The model text has no "Message excerpt" of each row (only the quote).
-- A row's key is `kind:hash` of its drawn text (the answer the foot belongs to takes the answer's own key); two rows
-  with identical text share drafts.
-- Phase 2 (a file): a read-only view via `pi.files` reusing the same layer. Phase 3 (review): over `pi.vcs` diffs.
+- A row is keyed by its `data-row-key` from the transcript's row wrapper; an annotation stored before that (under
+  `<kind>:<digest of the drawn text>`) is still found while the row's words are unchanged.
+- A reveal of an answer whose transcript entry is not drawn loads the transcript at that entry through
+  `TranscriptEntryLink` (its route); a row with no entry (a tool call's result, a thought) that is not drawn says the
+  words cannot be shown.
+- The change review reads the diff from `pi.vcs`'s DOM (`data-vcs-file`, `data-vcs-diff`, `data-change`,
+  `data-vcs-line`), guarded by a feature check; a change whose lines no longer match is listed as outdated.
+- Plannotator's Inbox is out of scope.
