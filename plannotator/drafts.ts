@@ -8,7 +8,7 @@
 // anchor (`at`: where the quote starts in the target's text, so the right occurrence of repeated words is found again).
 // Stored as plain JSON: every field a stored value may lack is optional (an annotation stored before colours existed).
 
-import { arr, bool, int, obj, oneOf, opt, str, uuidv7 } from "@earendil-works/pi-roam/v1";
+import { arr, bool, int, map, obj, oneOf, opt, str, uuidv7 } from "@earendil-works/pi-roam/v1";
 import { COMMENT_MAX, COMMENTS_MAX, QUOTE_MAX } from "./contract.ts";
 import { COLOUR_KEYS, type ColourKey } from "./preferences.ts";
 import { plannotatorWeb } from "./web-plugin.ts";
@@ -94,7 +94,7 @@ export type DraftRecord = { readonly [key: string]: DraftComments };
 /** The page slot the drafts live in, stored per person and device (`evict: "last"`). */
 export const CommentDrafts = plannotatorWeb.pageSlot<DraftRecord>("drafts", {
 	initial: {},
-	stored: { version: 3, schema: obj({}), evict: "last" },
+	stored: { version: 3, schema: map(DraftComments), evict: "last" },
 });
 
 /** `comments` as drafts, with a request id of their own, not being sent; `null` for none. */
