@@ -20,7 +20,6 @@ import {
 	quickResponseText,
 	SelectionToolbar,
 	type SelectedWords,
-	usePlannotatorScope,
 	withComment,
 } from "./annotate.tsx";
 import {
@@ -56,7 +55,6 @@ export function PlannotateFile({ file, onStatus, line }: FileViewerProps) {
 	const [writing, setWriting] = useState<SelectedWords | undefined>();
 	const [editing, setEditing] = useState<number>();
 	const [content, setContent] = useState<HTMLDivElement | null>(null);
-	const scope = usePlannotatorScope();
 	const [quicks] = usePreference(QuickResponses);
 	const drafts = record[key];
 	const activeId = useRevealed();
@@ -137,7 +135,7 @@ export function PlannotateFile({ file, onStatus, line }: FileViewerProps) {
 
 	if (text === undefined) return null;
 	return (
-		<div className={`${scope} toaster-plannotator-file`} data-toaster-plannotator-file={file.path}>
+		<div className="toaster-plannotator-file" data-toaster-plannotator-file={file.path}>
 			{writing !== undefined ? (
 				<div style={{ marginBottom: "8px" }}>
 					<CommentCard selection={writing} onAdd={(words) => addTo(writing, words, undefined)} onCancel={() => setWriting(undefined)} />
