@@ -209,3 +209,9 @@ export function pageTitle(key: string): { readonly title: string; readonly detai
 	const anchor = parsed.block.startsWith("anchor:") ? parsed.block.slice("anchor:".length) : undefined;
 	return { title: anchor ?? routeTitle, detail };
 }
+
+/** A row key's kind: the transcript answer key (`a:<time>`) is an answer; any other key is `<kind>:…` (its prefix). */
+export function kindOfKey(key: string): string {
+	const prefix = key.split(":")[0] ?? "";
+	return prefix === "" || prefix === "a" || prefix === "answer" ? "answer" : prefix;
+}

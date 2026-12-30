@@ -38,7 +38,7 @@ import { colourOf, type QuickResponse, QuickResponses, QuickResponsesShown, Rema
 import { type DraftComment, type DraftRecord, draftsOf, type DraftComments, quoteOf } from "./drafts.ts";
 import { messages } from "./messages.ts";
 import remarkStyles from "./remark.module.css";
-import { contextsOf, pageTitle, targetKindOfKey } from "./targets.ts";
+import { contextsOf, kindOfKey, pageTitle, targetKindOfKey } from "./targets.ts";
 
 /** A selection read from the page: what was selected, in the reader's words, trimmed and cut to `QUOTE_MAX`, and where
  *  it is on the page. */
@@ -148,11 +148,7 @@ export function targetOf(element: HTMLElement, marker: string): RowTarget {
 	return { kind, element, key: `${kind}:${digest(words)}` };
 }
 
-/** A row key's kind: the transcript answer key (`a:<time>`) is an answer; any other key is `<kind>:…` (its prefix). */
-export function kindOfKey(key: string): string {
-	const prefix = key.split(":")[0] ?? "";
-	return prefix === "" || prefix === "a" || prefix === "answer" ? "answer" : prefix;
-}
+export { kindOfKey } from "./targets.ts";
 
 /**
  * A person's selection in a transcript row, followed (`selectionchange` on the page): the words selected (trimmed,

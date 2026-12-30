@@ -304,3 +304,53 @@ test("blockFor chases the words: stored locator, a block with the same text, the
 	const anchored = el("main", {}, el("p", { "data-plannotator-anchor": "openspec:x:proposal" }, "the words"));
 	assert.equal(blockFor(anchored as never, "anchor:openspec:x:proposal", quotes, words), anchored.children[0]);
 });
+
+test("a send row's answerKey is a short target id, not the drafts key", async () => {
+	const { checkValue } = await import("@earendil-works/pi-roam/v1");
+	const { SendRow } = await import("../contract.ts");
+	const { rowOf, targetId, sendRequestId, rowsOf } = await import("../send-rows.ts");
+	const { pageKey, pageRouteId, fileKey, changeKey } = await import("../targets.ts");
+	// A page place in a coding session: its drafts key is ~250 characters.
+	const route = pageRouteId({
+		kind: "target",
+		path: ["01a2a2f2-bfd2-748f-993d-680f4009dd7c", "01a2c3f3-9200-77d3-9db3-05eb39838d00", "01a2c183-34fe-77d3-9db2-7606e3697f23", "01a2c186-f993-77d3-9db2-76b58bd3adb4"],
+		face: { kind: "app", app: "pi.coding.app" },
+		piece: [],
+	});
+	const pagePlace = pageKey(route, "loc:DIV0>DIV0>DIV2>DIV0>P0>UL0>LI3~9d54b308");
+	assert.ok(pagePlace.length > 200, `the drafts key is long: ${pagePlace.length}`);
+	const drafts = { requestId: "r-1", sending: false, comments: [{ id: "c1", originalText: "the words", text: "Looks good" }] };
+	const pageRow = rowOf(pagePlace, drafts as never, "");
+	assert.equal(pageRow.answerKey, targetId(pagePlace));
+	assert.ok(pageRow.answerKey.length <= 15, `short id: ${pageRow.answerKey}`);
+	assert.match(pageRow.answerKey, /^page:[0-9a-f]{8}$/);
+	assert.equal(checkValue(SendRow, pageRow), undefined);
+	assert.equal(pageRow.targetKind, "page");
+	assert.ok((pageRow.answerAt ?? "").length <= 120);
+	// A file with a long path: the path stays in the target's file field, the id is short.
+	const longPath = `/tmp/${"a/".repeat(150)}README.md`;
+	const fileRow = rowOf(fileKey(longPath), drafts as never, "");
+	assert.equal(fileRow.file?.path, longPath);
+	assert.ok(fileRow.answerKey.length <= 15);
+	assert.equal(checkValue(SendRow, fileRow), undefined);
+	// A change: its id is short too.
+	const changeRow = rowOf(changeKey("src/a.ts", "new", 3, 4), drafts as never, "");
+	assert.equal(changeRow.answerKey, targetId(changeKey("src/a.ts", "new", 3, 4)));
+	assert.ok(changeRow.answerKey.length <= 15);
+	assert.equal(checkValue(SendRow, changeRow), undefined);
+	// A transcript row keeps its own key.
+	assert.equal(targetId("a:1798543480046"), "a:1798543480046");
+	assert.equal(targetId("user:e:8"), "user:e:8");
+	assert.equal(rowsOf({ [pagePlace]: drafts as never }).length, 1);
+	// The request id: short, ends with the page's request id, differs by rows and by request id.
+	const id1 = sendRequestId([pageRow], "r-1");
+	const id2 = sendRequestId([pageRow], "r-2");
+	const id3 = sendRequestId([fileRow], "r-1");
+	assert.ok(id1.length <= 200);
+	assert.ok(id1.startsWith("annotate:"));
+	assert.ok(id1.endsWith(":r-1"));
+	assert.notEqual(id1, id2);
+	assert.notEqual(id1, id3);
+	assert.equal(sendRequestId([pageRow], "r-1"), id1);
+	assert.equal(sendRequestId([pageRow], "r-1").slice(0, 200), sendRequestId([pageRow], "r-1"));
+});

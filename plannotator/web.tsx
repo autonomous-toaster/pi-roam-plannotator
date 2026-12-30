@@ -55,7 +55,6 @@ import {
 	CommentCard,
 	CommentPanel,
 	kindLabel,
-	kindOfKey,
 	quickLabelId,
 	quickResponseText,
 	SelectionToolbar,
@@ -88,7 +87,8 @@ import {
 	useRevealRequest,
 } from "./reveal.ts";
 import { PlannotateFile } from "./viewer.tsx";
-import { marksOf, pageRouteId, pageTitle, parseChangeKey, parseFileKey, parsePageKey, targetKindOfKey } from "./targets.ts";
+import { marksOf, pageRouteId, parseChangeKey, parseFileKey, parsePageKey, targetKindOfKey } from "./targets.ts";
+import { rowOf, rowsOf } from "./send-rows.ts";
 import { changeMarks, changeRange, diffForPath, keyOfSelection, readDiffSelection } from "./diff.ts";
 import {
 	NO_LOST,
@@ -766,52 +766,6 @@ function AnnotationsButton(_props: { readonly session: string; readonly conversa
 			{count === 0 ? null : ` · ${count}`}
 		</Button>
 	);
-}
-
-/** One target's send row from its drafts: a transcript row (its kind and key), a file (its path), a change (its path,
- *  side and lines). Each annotation carries its quote, its text and, when a quick label wrote it, the label's word. */
-function rowOf(key: string, drafts: DraftComments, answerAt: string): SendArgs["rows"][number] {
-	const kind = targetKindOfKey(key);
-	const comments = drafts.comments.map((comment) => ({
-		quote: quoteOf(comment),
-		text: comment.text,
-		...(comment.label === undefined ? {} : { label: comment.label.text }),
-	}));
-	if (kind === "file") {
-		const path = parseFileKey(key) ?? key;
-		// The path lives in the target (`file.path`); `answerAt` is capped at 120 characters for a row's name, too short
-		// for a full path, and the file's message reads the target's path, not this.
-		return { targetKind: "file", answerKey: key, answerAt: "", file: { path }, comments };
-	}
-	if (kind === "page") {
-		// A page place: its heading names it to the agent (the block's anchor, else the page's view and piece).
-		return { targetKind: "page", answerKey: key, answerAt: pageTitle(key).title.slice(0, 120), comments };
-	}
-	if (kind === "change") {
-		const parsed = parseChangeKey(key);
-		if (parsed !== undefined) {
-			return {
-				targetKind: "change",
-				answerKey: key,
-				answerAt: "",
-				change: { path: parsed.path, side: parsed.side as "old" | "new", from: parsed.from, to: parsed.to },
-				comments,
-			};
-		}
-	}
-	return { targetKind: kindOfKey(key), answerKey: key, answerAt: answerAt.slice(0, 120), comments };
-}
-
-/** A send's rows from the drafts record: every target with drafts, or only `keys` (one context's targets, in the
- *  panel's order). A key with no drafts is skipped. */
-function rowsOf(record: DraftRecord, keys?: readonly string[]): SendArgs["rows"] {
-	const rows: SendArgs["rows"] = [];
-	const each = keys === undefined ? Object.keys(record) : keys;
-	for (const key of each) {
-		const drafts = record[key];
-		if (drafts !== undefined) rows.push(rowOf(key, drafts, ""));
-	}
-	return rows;
 }
 
 /** The `AnnotateSend` remote (held) and its action: `send(rows, note, requestId, done)` sends the rows with the

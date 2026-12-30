@@ -56,7 +56,11 @@ export type ChangeTarget = Static<typeof ChangeTarget>;
 export const SendRow = obj({
 	/** The row's kind: "answer", "user message", "thinking", "tool call", "tool result", "entry", … (the page's words). */
 	targetKind: str({ min: 1, max: 60 }),
-	/** The row's key: the answer's key (`answerKey(message)`) for an answer, `kind:hash` of its text otherwise. */
+	/**
+	 * The target's id: a transcript row's own key (`answerKey(message)` for an answer, `kind:<row key>` otherwise),
+	 * or — for a file, a change, a page place — `<kind>:<digest of its drafts key>` (short: never the path or the page's
+	 * address).
+	 */
 	answerKey: str({ min: 1, max: 200 }),
 	/** What names the row in the session's words (an answer's time, a tool's name), shown to the model. */
 	answerAt: str({ max: 120 }),

@@ -31,6 +31,7 @@ import { type Context, BACKGROUND_CONTEXT, awaitWithContext, type Reference, Ses
 import { MachineConnections, type MachineHost, type MachineKeep, reachMachine } from "@earendil-works/pi-roam/v1/server/environments";
 import { placeReachNow, reachablePath } from "@earendil-works/pi-roam/v1/server/files";
 import { cliResult } from "./cli-result.ts";
+import { sendRequestId } from "./send-id.ts";
 import { annotateMessageFeedback } from "@plannotator/core/feedback-templates";
 import { Preferences } from "@earendil-works/pi-roam/v1/server/preferences";
 import { messages } from "./messages.ts";
@@ -123,8 +124,9 @@ async function sent(
 						text,
 						author: { kind: "person", person: principal.person, name: principal.name },
 						entry: { kind: AnswerComments.kind, data },
-						// Per row(s): a send of the same rows never passes for another's with the same id.
-						requestId: `annotate:${rows.map((row) => row.answerKey).join(",")}:${requestId}`.slice(0, 200),
+						// Per row(s): a send of the same rows never passes for another's with the same id (a digest of the ids,
+						// never sliced: the page's request id always fits).
+						requestId: sendRequestId(rows, requestId),
 						whenBusy: "followUp",
 					},
 					root,

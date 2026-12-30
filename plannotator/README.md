@@ -97,7 +97,8 @@ pill from the spec with Plannotator's `Button`), `@plannotator/ui/configure` (dy
   (`toaster.plannotator.comments`), the `AnnotateSend` remote (`toaster.plannotator.send`), and the `AnnotateRun`
   remote (`toaster.plannotator.run`: the composer button's vanilla CLI runs).
 - `server.ts` — `AnnotateSend.send`: a person with `send` access to the session's agent; places the entry via
-  `SessionControl.send` (request id `annotate:<keys>:<id>`); builds the text (`commentsText`). Also `AnnotateRun`:
+  `SessionControl.send` (request id `annotate:<digest of the rows' ids>:<requestId>`, see `send-id.ts`); builds the
+  text (`commentsText`). Also `AnnotateRun`:
   reaches the conversation's machine (`pi.environments`), checks the person's reach and the CLI, runs
   `plannotator review/annotate --json` in the conversation's folder detached from the page, and places the CLI's
   feedback as the person's `toaster.plannotator.comments` entry.
@@ -106,7 +107,13 @@ pill from the spec with Plannotator's `Button`), `@plannotator/ui/configure` (dy
 - `browser-button.tsx` — the composer's Plannotator button (a `composerPart` of the `controls` slot): its menu, the
   `FilePicker`/`FolderPicker` sheets, the run's outcome.
 - `cli-result.ts` — the vanilla CLI's `--json` result read into the message (or cancelled / nothing to send).
-- `annotate.tsx` — selection (`useTranscriptSelection`, `rowElementOf`, `targetOf`, `kindOfKey`), `SelectionToolbar`,
+- `send-rows.ts` — a send's rows (`rowOf`, `rowsOf`, `targetId`: a transcript row's own key, or `<kind>:<digest>` of
+  its drafts key for a file, a change, a page place — a short id, never the path or the page's address).
+- `send-id.ts` — `sendRequestId`: the placed input's request id, a digest of the rows' ids beside the page's request
+  id, never sliced (the server imports this module alone: the digest only).
+- `digest.ts` — the FNV-1a 32-bit digest (8 hex) the rows' ids, request ids and `kind:hash` keys use (no React: the
+  server and the page both import it).
+- `annotate.tsx` — selection (`useTranscriptSelection`, `rowElementOf`, `targetOf`; `kindOfKey` moved to `targets.ts`), `SelectionToolbar`,
   `CommentCard`, `CommentPanel` + `RemarkCard` + `RemarkMark`, `SendDecision`, `AnnotationsSide`,
   `usePlannotatorScope`.
 - `highlight.ts` — CSS Custom Highlights (`useRemarkHighlights`), the pure quote finder (`normalize`, `findQuote`,
