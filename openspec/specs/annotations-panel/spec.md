@@ -25,11 +25,7 @@ beside its name, as it does today.
 
 ### Requirement: Every unsent annotation is listed in the Annotations panel
 
-The Annotations panel SHALL list every unsent annotation, grouped by **context**: the conversation (every transcript
-row, listed inside), a file, a change, a page (`page-annotate`). A page context's title SHALL name where its words are
-(the view or app and its piece, else the block's anchor). Each context SHALL carry its own Send Feedback split pill
-(with its optional final note); the panel's foot SHALL keep one global Send Feedback for every context.
-
+The Annotations panel SHALL list every unsent annotation, grouped by **context**: the conversation (its transcript rows), a file, a change, a page (a `page-annotate` place). A page context's title SHALL name where its words are: the view or app and its piece; a session's side pane, its view and piece; else the block's anchor as its parts (`a:b:c` → `a · b · c`). Each context SHALL carry its own Send Feedback split pill (optional final note); the foot one global Send Feedback.
 #### Scenario: Annotations on a row and a file are listed together
 
 - **WHEN** a person has unsent annotations on an answer and on a Markdown file
@@ -45,6 +41,17 @@ row, listed inside), a file, a change, a page (`page-annotate`). A page context'
 
 - **WHEN** a person annotates a phrase of a change's proposal in the OpenSpec view
 - **THEN** the panel lists a page context naming that change's proposal, with one Send Feedback for its annotations
+
+#### Scenario: A page context in a session's side pane is named by the pane's view
+
+- **WHEN** a person annotates a phrase in the OpenSpec pane of a session, on a change's proposal
+- **THEN** the page context's title names OpenSpec, the change and the proposal tab, not the coding app or the
+  address's markers
+
+#### Scenario: An anchored block's title reads as its parts
+
+- **WHEN** a block carries `data-plannotator-anchor="openspec:<change>:proposal"`
+- **THEN** the page context's title reads `openspec · <change> · proposal`
 
 #### Scenario: An empty panel says what to do
 

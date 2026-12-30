@@ -40,11 +40,7 @@ Annotations side panel to add a final note to the remarks they are looking at.
 
 ### Requirement: The split pill is one pill everywhere
 
-The split pill's caret SHALL offer the same items in every place it is drawn — the global send, a context's send,
-and a row's, file's or change's send: "Send with a note…" (a composer: a textarea and a confirm that sends the remarks
-with the note) and "Done, discard N notes…" (a confirmation that drops the remarks). The items and their words SHALL
-come from Plannotator's own decision spec for the annotate app, and a send's primary button SHALL read Send Feedback.
-
+The split pill's caret SHALL offer the same items wherever it is drawn — the global send, a context's send, a row's, file's or change's: "Send with a note…" (a textarea and a confirm that sends the remarks with the note) and "Done, discard N notes…" (a confirm that drops them). The items SHALL come from Plannotator's decision spec for the annotate app; a send's primary button SHALL read Send Feedback.
 #### Scenario: Discard asks first
 
 - **WHEN** a person picks "Done, discard N notes…" and confirms
@@ -94,11 +90,53 @@ the plugin's quote bound, and every word a person wrote SHALL be escaped.
 
 ### Requirement: A remark's quick label travels with the send
 
-A remark sent with its quick label SHALL reach the agent as a remark of the message that names the label (a remark
-whose quick label wrote it), beside the words quoted and the person's note; a remark written by hand is sent as its
-own words alone.
-
+A remark sent with its quick label SHALL reach the agent as a remark of the message that names the label, beside the words quoted, with a note line — `> …` — only when the remark has a note of its own: the response's tip, or the person's words. A quick label with no tip SHALL read as the label alone: named once in the message, shown once in the sent entry (`👍 Looks good`).
 #### Scenario: A quick response remark names its label
 
-- **WHEN** a person sends a remark written by pressing "✅ Needs tests"
-- **THEN** the message's remark reads as a remark of that label, with its quote and its note
+- **WHEN** a person sends a remark written by pressing "✅ Needs tests", which has no tip
+- **THEN** the message's remark names the label once (`(Needs tests)`) and carries no note line under it, and the sent
+  entry reads `✅ Needs tests` once
+
+#### Scenario: A quick label with a tip sends its tip
+
+- **WHEN** a person sends a remark written by pressing "🗺️ Missing overview", whose tip is a sentence
+- **THEN** the message's remark names the label and quotes the tip as its note, and the sent entry reads the label and
+  the tip
+
+#### Scenario: A hand-written remark sends the person's words
+
+- **WHEN** a person sends a remark they wrote themselves
+- **THEN** the message's remark quotes the words under the heading
+
+### Requirement: A send's row names its target by a short id
+
+A send's row SHALL name its target in `answerKey` by a short id, never its drafts key: a transcript row by its own key; a file, a change or a page place by its kind and a short digest of its key — at most 15 characters, whatever the path, address or block. `answerKey`'s bound SHALL stay 200. The name the agent reads SHALL come from the row's other fields (a file's path, a change's lines, the page title).
+#### Scenario: An annotation on a page place is sent
+
+- **WHEN** a person sends an annotation made in a view or a pane of another plugin (a page place whose drafts key is
+  about 250 characters)
+- **THEN** the send is accepted, the row's id is its kind and a short digest (no more than 15 characters), and the
+  message the agent reads names the page context's title and quotes the words
+
+#### Scenario: A file with a long path is sent
+
+- **WHEN** a person sends an annotation on a file whose path is long
+- **THEN** the row's id is short, the message names the file's path, and nothing of the path is repeated in the id
+
+### Requirement: A send's request id is never truncated
+
+The request id of the input a send places SHALL be composed so that it always fits the session's bound and always
+carries the send's own request id (the page's id for that set of comments): a digest of the rows' ids beside the page's
+request id, never a prefix cut. Two sends of the same rows whose comments changed SHALL therefore be two different
+inputs, and a retry of the same send SHALL carry the same request id as the first.
+
+#### Scenario: A second send of the same page place with changed comments arrives
+
+- **WHEN** a person sends an annotation on a page place, writes another annotation on the same place and sends again
+- **THEN** both messages arrive: the second is not taken for a retry of the first
+
+#### Scenario: A retry of one send is the same send
+
+- **WHEN** the same set of comments on a page place is sent twice with the same request id (its answer lost, the page
+  loaded again)
+- **THEN** both sends carry the same request id and the session places it once
