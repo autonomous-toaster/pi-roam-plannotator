@@ -71,6 +71,20 @@ export function quoteOf(comment: DraftComment): string {
 	return comment.originalText ?? comment.quote ?? "";
 }
 
+/**
+ * A remark's own note — what it says beyond its label: the person's words, or the quick response's tip. `undefined`
+ * when it has none of its own: a quick label with no tip writes its word as the text (and older remarks wrote the word
+ * as `quickLabelTip` too), and the label already says it. Every place that draws a label beside the remark's words
+ * reads this, so the word is never repeated.
+ */
+export function noteOf(comment: DraftComment): string | undefined {
+	const text = comment.text.trim();
+	if (text === "") return undefined;
+	const label = comment.label?.text.trim();
+	if (label !== undefined && text === label) return undefined;
+	return comment.text;
+}
+
 /** A target's annotations not sent yet: their send's request id and whether it is out. */
 const DraftComments = obj({
 	requestId: str({ min: 1, max: 120 }),
@@ -119,8 +133,9 @@ export type RemarkLabelInput = {
 
 /**
  * A remark written now: its own id and time, the words it quotes, what the person says. A quick response's remark also
- * carries the label's id, emoji, word, colour (settled on the response) and its note for the agent (`quickLabelTip`: its
- * tip when it has one, else its word), and Plannotator's `isQuickLabel`; a remark written by hand carries none of them.
+ * carries the label's id, emoji, word, colour (settled on the response) and — when the response has one — its tip as
+ * the note for the agent (`quickLabelTip`), and Plannotator's `isQuickLabel`; a remark written by hand carries none of
+ * them. A quick label with no tip has no `quickLabelTip` (its `text` is the label's word, Plannotator's shape).
  */
 export function remarkOf(
 	quote: string,
@@ -141,7 +156,7 @@ export function remarkOf(
 		text,
 		createdA: Date.now(),
 		isQuickLabel: true,
-		quickLabelTip: tip === "" ? label.response.text : tip,
+		...(tip === "" ? {} : { quickLabelTip: tip }),
 		color: label.color,
 		label: { id: label.id, emoji: label.response.emoji, text: label.response.text },
 		...anchor,

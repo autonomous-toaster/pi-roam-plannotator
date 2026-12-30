@@ -107,12 +107,51 @@ test("a stored remark's quote is read from originalText or the older quote field
 	};
 	const quick = remarkOf("the words", "Needs tests", label, 4, "61");
 	assert.equal(quick.isQuickLabel, true);
-	assert.equal(quick.quickLabelTip, "Needs tests");
+	// A quick label with no tip has no quickLabelTip (its text is the label's word, Plannotator's shape).
+	assert.equal(quick.quickLabelTip, undefined);
 	assert.equal(quick.color, "blue");
 	assert.deepEqual(quick.label, { id: "needs-tests", emoji: "🧪", text: "Needs tests" });
 	assert.equal(quick.anchor?.entry, "61");
+	// A quick label with a tip carries it as quickLabelTip.
+	const tipped = remarkOf("the words", "Provide a narrative overview", { ...label, response: { emoji: "🗺️", text: "Missing overview", tip: "Provide a narrative overview" } }, 4);
+	assert.equal(tipped.quickLabelTip, "Provide a narrative overview");
+	assert.equal(tipped.text, "Provide a narrative overview");
 	// A remark stored before the rename: its quote under `quote`.
 	assert.equal(quoteOf({ id: "x", text: "t", quote: "old" }), "old");
+});
+
+test("a quick label with no tip reads once: the note is its tip, and empty when it has none", async () => {
+	const { noteOf, remarkOf } = await import("../drafts.ts");
+	const { commentNote, sentCommentLine, messageSections } = await import("../message.ts");
+	const noTip = { response: { emoji: "👍", text: "Looks good" }, id: "looks-good", color: "green" as const };
+	const tip = { response: { emoji: "🗺️", text: "Missing overview", tip: "Provide a narrative overview" }, id: "missing-overview", color: "purple" as const };
+	const bare = remarkOf("the words", "Looks good", noTip, 0);
+	const tipped = remarkOf("the words", "Provide a narrative overview", tip, 0);
+	const hand = remarkOf("the words", "please reword", undefined, 0);
+	// noteOf: no note for a tip-less quick label (its label is the note), the tip for a tipped one, the words for a hand-written one.
+	assert.equal(noteOf(bare), undefined);
+	assert.equal(noteOf(tipped), "Provide a narrative overview");
+	assert.equal(noteOf(hand), "please reword");
+	// An older remark stored with the word as its tip reads the same way.
+	assert.equal(noteOf({ ...bare, quickLabelTip: "Looks good" }), undefined);
+	// commentNote / sentCommentLine: the label once, · note only when there is one.
+	assert.equal(commentNote("Looks good", "Looks good"), "");
+	assert.equal(commentNote("Provide a narrative overview", "Missing overview"), "Provide a narrative overview");
+	assert.equal(sentCommentLine("Looks good", "Looks good"), "Looks good");
+	assert.equal(sentCommentLine("Provide a narrative overview", "Missing overview"), "Missing overview · Provide a narrative overview");
+	assert.equal(sentCommentLine("please reword", undefined), "please reword");
+	// The message's sections: a tip-less quick label names the label once and has no > line; a tip has its note line; a hand-written remark its > words.
+	const row = (comment: { quote: string; text: string; label?: string }) => ({
+		rows: [{ targetKind: "page", answerKey: "page:1a2b3c4d", answerAt: "openspec · change · proposal", comments: [comment] }],
+	});
+	const bareMessage = messageSections(row({ quote: "the words", text: "Looks good", label: "Looks good" }));
+	assert.ok(bareMessage.includes('### 1. Feedback on: "the words" (Looks good)\n'));
+	assert.equal(bareMessage.includes('> Looks good'), false);
+	assert.equal(bareMessage.includes("> Looks good"), false);
+	const tippedMessage = messageSections(row({ quote: "the words", text: "Provide a narrative overview", label: "Missing overview" }));
+	assert.ok(tippedMessage.includes('### 1. Feedback on: "the words" (Missing overview)\n> Provide a narrative overview\n'));
+	const handMessage = messageSections(row({ quote: "the words", text: "please reword" }));
+	assert.ok(handMessage.includes('### 1. Feedback on: "the words"\n> please reword\n'));
 });
 
 test("contextsOf merges transcript rows into one conversation context, files and changes of their own", () => {

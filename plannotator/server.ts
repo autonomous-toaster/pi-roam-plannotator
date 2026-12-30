@@ -31,6 +31,7 @@ import { type Context, BACKGROUND_CONTEXT, awaitWithContext, type Reference, Ses
 import { MachineConnections, type MachineHost, type MachineKeep, reachMachine } from "@earendil-works/pi-roam/v1/server/environments";
 import { placeReachNow, reachablePath } from "@earendil-works/pi-roam/v1/server/files";
 import { cliResult } from "./cli-result.ts";
+import { messageSections } from "./message.ts";
 import { sendRequestId } from "./send-id.ts";
 import { annotateMessageFeedback } from "@plannotator/core/feedback-templates";
 import { Preferences } from "@earendil-works/pi-roam/v1/server/preferences";
@@ -305,32 +306,12 @@ function splits(text: string, at: number): boolean {
 
 /**
  * What the model reads of a send, in Plannotator's annotate-last shape (`exportMessageAnnotations` +
- * `annotateMessageFeedback`, `@plannotator/core/feedback-templates`): a title (`# Message Annotations`), then one
- * section per remarked row (`## Message N` — its kind and what names it), each comment numbered with the words quoted
- * and the person's note under it; the final note last (`### Final note`, and the closing line, `Please address the
- * annotation feedback above.`). All text the person wrote is escaped (it is inside a message, never HTML).
+ * `annotateMessageFeedback`, `@plannotator/core/feedback-templates`): a title (`# Message Annotations`), the sections
+ * (`message.ts`: one per remarked row, each comment numbered with the words quoted and its note, the final note
+ * last), and the closing line (`Please address the annotation feedback above.`).
  */
 function commentsText(data: AnswerCommentsData): string {
-	const rows = data.rows ?? (data.answerKey === undefined ? [] : [data as CommentRow]);
-	let n = 0;
-	const sections = rows.map((row, at) => {
-		const kind = row.targetKind ?? "answer";
-		const comments = (row.comments ?? []).map(({ quote, text, label }) => {
-			n += 1;
-			const named = label === undefined ? "" : ` (${label})`;
-			return `### ${n}. Feedback on: "${quote}"${named}\n> ${text.replace(/\r?\n/g, "\n> ")}\n`;
-		});
-		if (kind === "file" && row.file !== undefined) return `## File — ${row.file.path}\n\n${comments.join("\n")}`;
-		if (kind === "change" && row.change !== undefined) {
-			const { path, side, from, to } = row.change;
-			const lines = from === to ? `line ${from}` : `lines ${from}–${to}`;
-			return `## Message ${at + 1} — ${path} (${side} ${lines})\n\n${comments.join("\n")}`;
-		}
-		const name = row.answerAt === "" ? kind : `${kind} (${row.answerAt})`;
-		return `## Message ${at + 1} — ${name}\n\n${comments.join("\n")}`;
-	});
-	const note = data.note === undefined ? "" : `\n### Final note\n> ${data.note.replace(/\r?\n/g, "\n> ")}\n`;
-	return annotateMessageFeedback(`${sections.join("\n")}${note}`);
+	return annotateMessageFeedback(messageSections(data));
 }
 
 /** `text` escaped for an XML-like element. */

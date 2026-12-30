@@ -35,7 +35,7 @@ import { CommentPopover } from "@plannotator/ui/components/CommentPopover";
 import { type QuickLabel, saveQuickLabels } from "@plannotator/ui/utils/quickLabels";
 import { COMMENT_MAX, QUOTE_MAX } from "./contract.ts";
 import { colourOf, type QuickResponse, QuickResponses, QuickResponsesShown, RemarkTheme } from "./preferences.ts";
-import { type DraftComment, type DraftRecord, draftsOf, type DraftComments, quoteOf } from "./drafts.ts";
+import { type DraftComment, type DraftRecord, draftsOf, type DraftComments, noteOf, quoteOf } from "./drafts.ts";
 import { messages } from "./messages.ts";
 import remarkStyles from "./remark.module.css";
 import { contextsOf, kindOfKey, pageTitle, targetKindOfKey } from "./targets.ts";
@@ -682,6 +682,9 @@ export function RemarkCard({
 			<RemarkMark comment={comment} />
 			<AnnotationCard
 				annotation={annotationOf(comment)}
+				// The label chip above names the quick label; the card's words are the remark's own note (a tip, or the
+				// person's words) — never the label's word again. A quick label with no tip has no words to draw.
+				parts={{ text: noteOf(comment) !== undefined }}
 				onDelete={frozen ? undefined : onRemove}
 				onEdit={
 					frozen

@@ -88,6 +88,7 @@ import {
 } from "./reveal.ts";
 import { PlannotateFile } from "./viewer.tsx";
 import { marksOf, pageRouteId, parseChangeKey, parseFileKey, parsePageKey, targetKindOfKey } from "./targets.ts";
+import { sentCommentLine } from "./message.ts";
 import { rowOf, rowsOf } from "./send-rows.ts";
 import { changeMarks, changeRange, diffForPath, keyOfSelection, readDiffSelection } from "./diff.ts";
 import {
@@ -844,8 +845,7 @@ function AnswerCommentsBody({ entry }: { readonly entry: { readonly data: Answer
 									{quote}
 								</Text>
 								<Text style={{ display: "block" }} data-toaster-plannotator-sent-label={label ?? ""}>
-									{label === undefined ? null : `${label} · `}
-									{text}
+									{sentCommentLine(text, label)}
 								</Text>
 							</li>
 						))}

@@ -65,7 +65,9 @@ the screenshots live in `docs/`.
 - **The message to the agent** is Plannotator's annotate-last shape, wrapped by `annotateMessageFeedback`:
   `# Message Annotations` → `## Message N — answer (time)` → `### K. Feedback on: "<quote>"` + the note → `### Final
   note` last → `Please address the annotation feedback above.` The transcript entry `toaster.plannotator.comments`
-  draws the same order.
+  draws the same order. A quick label carries a note line (`> …`) only when it has one — the response's tip — so a
+  tip-less quick label (👍 Looks good) reads once: `### K. Feedback on: "<quote>" (Looks good)`, the sent entry
+  `👍 Looks good`, the card the label chip without a repeated word.
 - **Settings** (per person): a **Plannotator** group with the remark cards' theme (20 Plannotator themes), and a
   **Quick responses** section (emoji, word, optional note, colour; defaults = Plannotator's `DEFAULT_QUICK_LABELS`
   with their `LABEL_COLOR_MAP` colours; reset button; on/off switch).
@@ -114,6 +116,9 @@ pill from the spec with Plannotator's `Button`), `@plannotator/ui/configure` (dy
   its drafts key for a file, a change, a page place — a short id, never the path or the page's address).
 - `send-id.ts` — `sendRequestId`: the placed input's request id, a digest of the rows' ids beside the page's request
   id, never sliced (the server imports this module alone: the digest only).
+- `message.ts` — what a send reads as: `commentNote` (a comment's own note — its words unless they are its label's
+  word), `sentCommentLine` (the transcript's sent line: the label once), `messageSections` (the agent's message
+  sections, wrapped by `annotateMessageFeedback` on the server).
 - `digest.ts` — the FNV-1a 32-bit digest (8 hex) the rows' ids, request ids and `kind:hash` keys use (no React: the
   server and the page both import it).
 - `annotate.tsx` — selection (`useTranscriptSelection`, `rowElementOf`, `targetOf`; `kindOfKey` moved to `targets.ts`), `SelectionToolbar`,
