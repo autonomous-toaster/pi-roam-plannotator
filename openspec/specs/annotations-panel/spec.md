@@ -25,10 +25,10 @@ beside its name, as it does today.
 
 ### Requirement: Every unsent annotation is listed in the Annotations panel
 
-The Annotations panel SHALL list every unsent annotation, grouped by **context** — the conversation (every transcript
-row, listed inside the group), a file, a change. Each context SHALL carry its own Send Feedback split pill (with its
-own optional final note), and the panel's foot SHALL keep one global Send Feedback that sends every context in one
-message.
+The Annotations panel SHALL list every unsent annotation, grouped by **context**: the conversation (every transcript
+row, listed inside), a file, a change, a page (`page-annotate`). A page context's title SHALL name where its words are
+(the view or app and its piece, else the block's anchor). Each context SHALL carry its own Send Feedback split pill
+(with its optional final note); the panel's foot SHALL keep one global Send Feedback for every context.
 
 #### Scenario: Annotations on a row and a file are listed together
 
@@ -41,6 +41,11 @@ message.
 - **WHEN** a person has unsent annotations on two different answers of the conversation
 - **THEN** the panel lists both under the one conversation context, with one Send Feedback for them both
 
+#### Scenario: Annotations on another plugin's view are a page context
+
+- **WHEN** a person annotates a phrase of a change's proposal in the OpenSpec view
+- **THEN** the panel lists a page context naming that change's proposal, with one Send Feedback for its annotations
+
 #### Scenario: An empty panel says what to do
 
 - **WHEN** a person opens the panel with no unsent annotations
@@ -48,10 +53,10 @@ message.
 
 ### Requirement: Clicking an annotation reveals the words it is on
 
-Activating an annotation in the Annotations panel (a click on its card, not on its edit or delete controls) SHALL
-bring the words it quotes into view where they are shown — the transcript row, the file in the viewer, or the lines of
-the diff — and mark them as the one being looked at, in its colour. Where they are already in view, nothing scrolls.
-Where the place is in another view of the session, activating the annotation SHALL open that view first.
+Activating an annotation in the Annotations panel (a click on its card, not its edit or delete controls) SHALL bring
+the words it quotes into view where they are shown — a transcript row, a file in the viewer, a diff's lines, a page
+block — and mark them as the one being looked at; in view already, nothing scrolls. Another view of the session SHALL
+open first; another page than the one shown SHALL be said not on this page.
 
 #### Scenario: An annotation on a transcript row scrolls the conversation to its words
 
@@ -72,6 +77,11 @@ Where the place is in another view of the session, activating the annotation SHA
 
 - **WHEN** a person clicks an annotation made on a diff's lines
 - **THEN** the change view shows those lines in view, marked
+
+#### Scenario: An annotation on a page block reveals its words
+
+- **WHEN** a person clicks an annotation made on a phrase of the OpenSpec view's proposal
+- **THEN** the block is scrolled into view and the phrase is marked as the one being looked at
 
 #### Scenario: The words are gone
 

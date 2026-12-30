@@ -59,14 +59,20 @@ remark's colour SHALL NOT change when the quick response it came from is later e
 ### Requirement: An unsent remark's words are highlighted where they were made
 
 While a remark has not been sent, the words it quotes SHALL be highlighted in the place it was made on: the
-transcript row, the file the plugin's viewer shows, or the lines of a change. The highlight SHALL take the remark's
-colour; words quoted by several remarks SHALL show one highlight per remark. When the quoted words cannot be found
-again, no highlight SHALL be painted and the remark SHALL still be listed with its words.
+transcript row, the file the plugin's viewer shows, the lines of a change, or the block of a page it is on
+(`page-annotate`). The highlight SHALL take the remark's colour; words quoted by several remarks SHALL show one
+highlight per remark. When the quoted words cannot be found again, no highlight SHALL be painted and the remark SHALL
+still be listed with its words.
 
 #### Scenario: A quick response highlights its words in its colour
 
 - **WHEN** a person selects a sentence in an answer and presses 👍 Looks good, whose colour is yellow
 - **THEN** the sentence is highlighted yellow in the answer
+
+#### Scenario: A quick label on another plugin's view highlights its words
+
+- **WHEN** a person selects a phrase in the OpenSpec view's design tab and presses a quick response
+- **THEN** the phrase is highlighted there in the response's colour
 
 #### Scenario: The highlight goes when the remark is sent or removed
 
@@ -115,13 +121,12 @@ remark's colour when it has one, and the remark's colour as the card's accent wh
 - **WHEN** a remark was written by pressing "🧪 Needs tests" (blue)
 - **THEN** its card in the panel shows "🧪 Needs tests" in blue
 
-
 ### Requirement: The annotation being looked at is marked where its words are
 
 The annotation a person has revealed (in the Annotations panel) or whose words they are writing on SHALL be marked in
-the place its words are shown — the row, the file, the diff — in its own colour, visibly apart from the other
-highlights, until another annotation is revealed or it is sent or removed. Where the browser offers no custom
-highlights, the mark SHALL be absent with the highlights.
+the place its words are shown — the row, the file, the diff, the block of a page — in its own colour, apart from the
+other highlights, until another annotation is revealed or it is sent or removed. Where the browser offers no custom
+highlights, the mark SHALL be absent with them.
 
 #### Scenario: The revealed annotation is marked
 
