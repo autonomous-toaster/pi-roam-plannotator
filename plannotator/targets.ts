@@ -192,22 +192,63 @@ export function pageTitle(key: string): { readonly title: string; readonly detai
 	const parsed = parsePageKey(key);
 	if (parsed === undefined) return { title: key, detail: key };
 	const [kind = "", path = "", face = "", piece = ""] = parsed.route.split("|");
-	const name =
-		face === ""
-			? kind
-			: face
-					.replace(/^view:/, "")
-					.replace(/^app:/, "")
-					.replace(/^(toaster|pi)\./, "")
-					.split(".")
-					.filter((segment, at, all) => at === 0 || segment !== all[at - 1])
-					.join(".");
 	const parts = piece === "" ? [] : piece.split("/");
-	const routeTitle = [name, ...parts].filter((each) => each !== "").join(" · ");
+	// A session's side pane: the coding app's piece is `~side/<part>/<inner…>` — titled by the pane's view (the plugin
+	// in the part's id: `toaster.openspec.pane` → `openspec`) and its own piece, not by the hosting app.
+	const side = sidePaneOf(parts);
+	const name = side !== undefined ? side.name : nameOf(face, kind);
+	const routeTitle = [name, ...(side !== undefined ? side.inner : parts)].filter((each) => each !== "").join(" · ");
 	const workspace = path === "" ? "" : ` (${path.split("/").pop() ?? path})`;
 	const detail = `${routeTitle}${workspace}`;
 	const anchor = parsed.block.startsWith("anchor:") ? parsed.block.slice("anchor:".length) : undefined;
-	return { title: anchor ?? routeTitle, detail };
+	// An anchor reads as its parts: `openspec:<change>:proposal` → `openspec · <change> · proposal`.
+	return { title: anchor === undefined ? routeTitle : anchor.split(":").join(" · "), detail };
+}
+
+/** A view or app face's name: its id without the maker's prefix, a doubled segment once (`toaster.openspec.openspec` →
+ *  `openspec`); an empty face reads the route's kind. */
+function nameOf(face: string, kind: string): string {
+	if (face === "") return kind;
+	return face
+		.replace(/^view:/, "")
+		.replace(/^app:/, "")
+		.replace(/^(toaster|pi)\./, "")
+		.split(".")
+		.filter((segment, at, all) => at === 0 || segment !== all[at - 1])
+		.join(".");
+}
+
+/** A session area's focused view in the route's piece (`~side/<part>/<inner…>`, or `~thing/<id>/…` and the app's other
+ *  markers): the name the title reads and the view's own piece after it, or `undefined` for a view or app face's
+ *  piece. */
+function sidePaneOf(parts: readonly string[]): { readonly name: string; readonly inner: readonly string[] } | undefined {
+	const [first, part, ...inner] = parts;
+	if (first === undefined || !first.startsWith("~")) return undefined;
+	switch (first) {
+		case "~side":
+			return { name: part === undefined || part === "" ? "side" : paneName(part), inner };
+		case "~thing":
+			return { name: "thing", inner };
+		case "~settings":
+			return { name: "settings", inner };
+		case "~inbox":
+			return { name: "inbox", inner };
+		case "~c":
+			return { name: "conversation", inner };
+		case "~entry":
+			return { name: "entry", inner };
+		default:
+			return { name: first.slice(1), inner: parts.slice(1) };
+	}
+}
+
+/** A side part's name in a title: its plugin segment — the id split by `.` without the maker (first) and the part
+ *  (last) segments (`toaster.openspec.pane` → `openspec`, `pi.transcript.steps` → `transcript`; a two-segment id keeps
+ *  the second). */
+function paneName(part: string): string {
+	const segments = part.split(".");
+	if (segments.length >= 3) return segments[1] ?? part;
+	return segments[segments.length - 1] ?? part;
 }
 
 /** A row key's kind: the transcript answer key (`a:<time>`) is an answer; any other key is `<kind>:…` (its prefix). */

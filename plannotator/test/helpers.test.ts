@@ -226,16 +226,32 @@ test("a page place key is page:<route>:<block>, parsed back, and its route is th
 test("a page context's title reads its anchor when named, else the page's view and piece", async () => {
 	const { pageKey, pageTitle } = await import("../targets.ts");
 	const route = "target|ws/proj|view:toaster.openspec|annotate-everything/proposal";
+	// An anchor reads as its parts.
 	assert.deepEqual(pageTitle(pageKey(route, "anchor:openspec:proposal")), {
-		title: "openspec:proposal",
+		title: "openspec · proposal",
 		detail: "openspec · annotate-everything · proposal (proj)",
 	});
+	assert.equal(pageTitle(pageKey(route, "anchor:openspec:annotate-everything:proposal")).title, "openspec · annotate-everything · proposal");
 	assert.deepEqual(pageTitle(pageKey(route, "loc:P0~abcd1234")), {
 		title: "openspec · annotate-everything · proposal",
 		detail: "openspec · annotate-everything · proposal (proj)",
 	});
 	// A view's id reads without its maker's prefix, and a doubled segment once (toaster.openspec.openspec → openspec).
 	assert.equal(pageTitle(pageKey(route, "loc:P0~abcd1234")).detail.startsWith("openspec ·"), true);
+	// A session's side pane: the pane's view and its piece, not the hosting app nor the address's markers.
+	const session = "target|ws/toaster/proj/s1|app:pi.coding.app|~side/toaster.openspec.pane/annotate-everything/proposal";
+	assert.deepEqual(pageTitle(pageKey(session, "loc:P0~abcd1234")), {
+		title: "openspec · annotate-everything · proposal",
+		detail: "openspec · annotate-everything · proposal (s1)",
+	});
+	assert.equal(pageTitle(pageKey(session, "anchor:openspec:annotate-everything:proposal")).title, "openspec · annotate-everything · proposal");
+	// Other app markers read by their kind (no opaque id).
+	assert.equal(pageTitle(pageKey("target|ws/s1|app:pi.coding.app|~thing/01a2c3f3-9200-77d3-9db3-05eb39838d00", "loc:P0~abcd1234")).title, "thing");
+	assert.equal(pageTitle(pageKey("target|ws/s1|app:pi.coding.app|~settings", "loc:P0~abcd1234")).title, "settings");
+	assert.equal(pageTitle(pageKey("target|ws/s1|app:pi.coding.app|~entry/e:3", "loc:P0~abcd1234")).title, "entry");
+	// A side part id without a maker prefix keeps its last segment; another plugin's part reads its plugin.
+	assert.equal(pageTitle(pageKey("target|ws/s1|app:pi.coding.app|~side/steps/x", "loc:P0~abcd1234")).title, "steps · x");
+	assert.equal(pageTitle(pageKey("target|ws/s1|app:pi.coding.app|~side/pi.transcript.steps/x", "loc:P0~abcd1234")).title, "transcript · x");
 });
 
 test("a page block is the nearest block-level ancestor inside main, an anchor names it, and exclusions hold", async () => {

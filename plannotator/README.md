@@ -52,7 +52,10 @@ the screenshots live in `docs/`.
   owner named one, else the block's locator in the page plus its text digest). No plugin changes to be annotatable; the
   attribute is the opt-in name a plugin can give its blocks. A page context is listed in the Annotations panel and
   sent like the others; finding its block again follows the words (the stored block, a block with the same text, any
-  block holding them), so an edit around the words keeps the highlight.
+  block holding them), so an edit around the words keeps the highlight. A page context's title (in the panel and in
+  the message the agent reads, `## Message N — page (<title>)`) names where its words are: the view or app and its
+  piece, a session's side pane by its view (the plugin in the part's id) and the pane's piece, or the block's anchor
+  shown as its parts (`openspec:annotate-everything:proposal` → `openspec · annotate-everything · proposal`).
 - **Send**: a row's **Send Feedback** under an answer sends that row's annotations; the Annotations panel has one
   **Send Feedback per context** — the **conversation** (every transcript row's annotations together), a **file**, a
   **change**, a **page** (a page place) — that sends only that context's annotations and clears only them, and one
@@ -120,7 +123,8 @@ pill from the spec with Plannotator's `Button`), `@plannotator/ui/configure` (dy
   `rangeOfText`, `findRange`).
 - `reveal.ts` — the reveal request store (`requestReveal`, `useRevealRequest`, `markRevealed`, `scrollRangeIntoView`).
 - `targets.ts` — target keys (`fileKey`, `changeKey`, `pageKey`, `parseFileKey`, `parseChangeKey`,
-  `parsePageKey`), the page's address (`pageRouteId`), a page context's title (`pageTitle`), `marksOf`.
+  `parsePageKey`), the page's address (`pageRouteId`), a page context's title (`pageTitle`: the view or app and its
+  piece, a side pane's view and piece, an anchor's parts), `kindOfKey`, `marksOf`.
 - `page-block.ts` — what a selection in page content is a block of (the block rules, the exclusions, the locator and
   the layered lookup that chases the words).
 - `page-layer.tsx` — the page-wide annotation layer (`PageLayer`, a `pageHold`): selection → page place, toolbar,
